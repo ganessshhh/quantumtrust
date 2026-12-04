@@ -1,0 +1,6 @@
+{
+  "name": "@quantumtrust/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Next.js web application for QuantumTrust (scaffolded in Sprint 1)"
+}

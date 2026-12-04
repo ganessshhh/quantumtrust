@@ -1,0 +1,143 @@
+-- QuantumTrust Supabase Postgres Schema (Phase 1 + Phase 2 Ready)
+-- Run in Supabase SQL Editor when ready to connect persistent storage.
+
+create extension if not exists "pgcrypto";
+
+-- ============================================================================
+-- PHASE 1: Public PQC Endpoint Scans & Inbound RFP Pack Leads
+-- ============================================================================
+
+create table if not exists public.scans (
+  id uuid primary key default gen_random_uuid(),
+  domain text not null,
+  port integer not null default 443,
+  score integer not null check (score >= 0 and score <= 100),
+  grade text not null, -- 'A+', 'A', 'B', 'C', 'D', 'F'
+  supports_mlkem boolean not null default false,
+  negotiated_group text,
+  tls_version text,
+  edge_provider text, -- 'Cloudflare', 'AWS CloudFront', 'Azure Front Door', 'Fastly', null
+  cert_algorithm text,
+  cert_chain_bytes integer,
+  has_public_oidc boolean not null default false,
+  jwt_breakage_risk text not null default 'unknown', -- 'low', 'medium', 'high', 'unknown'
+  tls_result jsonb not null default '{}'::jsonb,
+  auth_result jsonb not null default '{}'::jsonb,
+  reg_mapping jsonb not null default '{}'::jsonb,
+  recommendations jsonb not null default '[]'::jsonb,
+  prober_region text not null default 'local',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_scans_domain_created on public.scans (domain, created_at desc);
+
+create table if not exists public.rfp_leads (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  company_name text,
+  domain text,
+  target_framework text, -- 'NIST IR 8547', 'EU NIS2/DORA', 'India RBI/CERT-In', 'Multiple'
+  notes text,
+  scan_id uuid references public.scans(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- ============================================================================
+-- PHASE 2: Multi-Tenant SaaS Organizations, CBOM Snapshots & Hosted Trust Pages
+-- ============================================================================
+
+create table if not exists public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  slug text not null unique,
+  owner_user_id uuid not null, -- references auth.users(id)
+  plan text not null default 'free', -- 'free', 'rfp_pack', 'pro', 'team'
+  billing_customer_id text,
+  api_key_hash text, -- for GitHub Action (packages/cli) CBOM uploads
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.org_domains (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  domain text not null,
+  last_scan_id uuid references public.scans(id) on delete set null,
+  monitor_frequency text not null default 'weekly', -- 'daily', 'weekly', 'manual'
+  created_at timestamptz not null default now(),
+  unique (org_id, domain)
+);
+
+create table if not exists public.cbom_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  repo_name text not null,
+  commit_sha text,
+  cyclonedx_cbom jsonb not null,
+  schema_lint_findings jsonb not null default '[]'::jsonb,
+  quantum_vulnerable_count integer not null default 0,
+  quantum_safe_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.trust_pages (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null unique references public.organizations(id) on delete cascade,
+  is_public boolean not null default false,
+  custom_domain text unique,
+  headline text,
+  contact_email text,
+  enabled_frameworks text[] not null default array['NIST IR 8547', 'EU NIS2/DORA', 'India RBI/CERT-In'],
+  updated_at timestamptz not null default now()
+);
+
+-- ============================================================================
+-- Row-Level Security (RLS) Defaults
+-- ============================================================================
+
+alter table public.scans enable row level security;
+alter table public.rfp_leads enable row level security;
+alter table public.organizations enable row level security;
+alter table public.org_domains enable row level security;
+alter table public.cbom_snapshots enable row level security;
+alter table public.trust_pages enable row level security;
+
+-- Public scan reports are readable by permalink ID (writes happen via server service_role key)
+create policy "Public read access to scans"
+  on public.scans for select
+  using (true);
+
+-- Organization owners can manage their own Phase 2 records
+create policy "Owners manage own organization"
+  on public.organizations for all
+  using (auth.uid() = owner_user_id);
+
+create policy "Owners manage own domains"
+  on public.org_domains for all
+  using (
+    exists (
+      select 1 from public.organizations o
+      where o.id = org_domains.org_id and o.owner_user_id = auth.uid()
+    )
+  );
+
+create policy "Owners manage own cbom snapshots"
+  on public.cbom_snapshots for all
+  using (
+    exists (
+      select 1 from public.organizations o
+      where o.id = cbom_snapshots.org_id and o.owner_user_id = auth.uid()
+    )
+  );
+
+create policy "Public read for published trust pages"
+  on public.trust_pages for select
+  using (is_public = true);
+
+create policy "Owners manage own trust page"
+  on public.trust_pages for all
+  using (
+    exists (
+      select 1 from public.organizations o
+      where o.id = trust_pages.org_id and o.owner_user_id = auth.uid()
+    )
+  );

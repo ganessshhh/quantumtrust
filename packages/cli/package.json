@@ -1,0 +1,6 @@
+{
+  "name": "@quantumtrust/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 2 open-source CLI & GitHub Action for local CycloneDX CBOM + PQC schema linting (customer code never leaves GitHub)"
+}
