@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { TargetValidationError, scanDomain } from '@quantumtrust/pqc-scanner';
+import { TargetValidationError } from '@quantumtrust/pqc-scanner';
+import { executeScan } from '@/lib/prober-client';
 import { extractClientKey, scanRateLimiter } from '@/lib/rate-limit';
 import { saveScanReport } from '@/lib/store';
 
@@ -91,14 +92,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  // 3. Execute hardened live PQC scan
+  // 3. Execute hardened live PQC scan (via remote apps/prober in prod, or in-process locally)
   try {
-    const report = await scanDomain(parsed.data.domain, {
-      port: parsed.data.port,
-      timeoutMs: 6500,
-    });
+    const { report, proberRegion } = await executeScan(
+      parsed.data.domain,
+      parsed.data.port
+    );
 
-    await saveScanReport(report);
+    await saveScanReport(report, proberRegion);
 
     return NextResponse.json(
       { id: report.id, report },

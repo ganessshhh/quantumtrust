@@ -1,10 +1,10 @@
 -- QuantumTrust Supabase Postgres Schema (Phase 1 + Phase 2 Ready)
--- Run in Supabase SQL Editor when ready to connect persistent storage.
+-- Run in Supabase SQL Editor when connecting persistent storage.
 
 create extension if not exists "pgcrypto";
 
 -- ============================================================================
--- PHASE 1: Public PQC Endpoint Scans & Inbound RFP Pack Leads
+-- PHASE 1: Public PQC Endpoint Scans & Inbound Audit Pack Leads
 -- ============================================================================
 
 create table if not exists public.scans (
@@ -13,6 +13,7 @@ create table if not exists public.scans (
   port integer not null default 443,
   score integer not null check (score >= 0 and score <= 100),
   grade text not null, -- 'A+', 'A', 'B', 'C', 'D', 'F'
+  openssl_version text,
   supports_mlkem boolean not null default false,
   negotiated_group text,
   tls_version text,
@@ -21,26 +22,30 @@ create table if not exists public.scans (
   cert_chain_bytes integer,
   has_public_oidc boolean not null default false,
   jwt_breakage_risk text not null default 'unknown', -- 'low', 'medium', 'high', 'unknown'
+  pillars jsonb not null default '{}'::jsonb,
   tls_result jsonb not null default '{}'::jsonb,
   auth_result jsonb not null default '{}'::jsonb,
-  reg_mapping jsonb not null default '{}'::jsonb,
+  reg_mapping jsonb not null default '[]'::jsonb,
   recommendations jsonb not null default '[]'::jsonb,
   prober_region text not null default 'local',
   created_at timestamptz not null default now()
 );
 
 create index if not exists idx_scans_domain_created on public.scans (domain, created_at desc);
+create index if not exists idx_scans_created on public.scans (created_at desc);
 
 create table if not exists public.rfp_leads (
   id uuid primary key default gen_random_uuid(),
   email text not null,
   company_name text,
   domain text,
-  target_framework text, -- 'NIST IR 8547', 'EU NIS2/DORA', 'India RBI/CERT-In', 'Multiple'
+  target_framework text, -- 'NIST IR 8547', 'EU NIS2 / DORA', 'India RBI Q-SAFE / CERT-In', 'Multiple'
   notes text,
   scan_id uuid references public.scans(id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_rfp_leads_created on public.rfp_leads (created_at desc);
 
 -- ============================================================================
 -- PHASE 2: Multi-Tenant SaaS Organizations, CBOM Snapshots & Hosted Trust Pages
@@ -56,6 +61,8 @@ create table if not exists public.organizations (
   api_key_hash text, -- for GitHub Action (packages/cli) CBOM uploads
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_organizations_owner on public.organizations (owner_user_id);
 
 create table if not exists public.org_domains (
   id uuid primary key default gen_random_uuid(),
@@ -79,6 +86,8 @@ create table if not exists public.cbom_snapshots (
   created_at timestamptz not null default now()
 );
 
+create index if not exists idx_cbom_snapshots_org_created on public.cbom_snapshots (org_id, created_at desc);
+
 create table if not exists public.trust_pages (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null unique references public.organizations(id) on delete cascade,
@@ -86,12 +95,12 @@ create table if not exists public.trust_pages (
   custom_domain text unique,
   headline text,
   contact_email text,
-  enabled_frameworks text[] not null default array['NIST IR 8547', 'EU NIS2/DORA', 'India RBI/CERT-In'],
+  enabled_frameworks text[] not null default array['NIST IR 8547', 'EU NIS2 / DORA', 'India RBI Q-SAFE / CERT-In'],
   updated_at timestamptz not null default now()
 );
 
 -- ============================================================================
--- Row-Level Security (RLS) Defaults
+-- Row-Level Security (RLS) Policies (Least Privilege + Cached auth.uid())
 -- ============================================================================
 
 alter table public.scans enable row level security;
@@ -101,43 +110,69 @@ alter table public.org_domains enable row level security;
 alter table public.cbom_snapshots enable row level security;
 alter table public.trust_pages enable row level security;
 
--- Public scan reports are readable by permalink ID (writes happen via server service_role key)
+-- Public scan reports are readable by permalink ID; writes happen only server-side via service_role.
+-- rfp_leads has NO public policies: readable and writable ONLY server-side via service_role.
 create policy "Public read access to scans"
   on public.scans for select
+  to anon, authenticated
   using (true);
 
--- Organization owners can manage their own Phase 2 records
+-- Organization owners can manage only their own Phase 2 records (explicit USING + WITH CHECK).
 create policy "Owners manage own organization"
   on public.organizations for all
-  using (auth.uid() = owner_user_id);
+  to authenticated
+  using ((select auth.uid()) = owner_user_id)
+  with check ((select auth.uid()) = owner_user_id);
 
 create policy "Owners manage own domains"
   on public.org_domains for all
+  to authenticated
   using (
     exists (
       select 1 from public.organizations o
-      where o.id = org_domains.org_id and o.owner_user_id = auth.uid()
+      where o.id = org_domains.org_id and o.owner_user_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.organizations o
+      where o.id = org_domains.org_id and o.owner_user_id = (select auth.uid())
     )
   );
 
 create policy "Owners manage own cbom snapshots"
   on public.cbom_snapshots for all
+  to authenticated
   using (
     exists (
       select 1 from public.organizations o
-      where o.id = cbom_snapshots.org_id and o.owner_user_id = auth.uid()
+      where o.id = cbom_snapshots.org_id and o.owner_user_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.organizations o
+      where o.id = cbom_snapshots.org_id and o.owner_user_id = (select auth.uid())
     )
   );
 
 create policy "Public read for published trust pages"
   on public.trust_pages for select
+  to anon, authenticated
   using (is_public = true);
 
 create policy "Owners manage own trust page"
   on public.trust_pages for all
+  to authenticated
   using (
     exists (
       select 1 from public.organizations o
-      where o.id = trust_pages.org_id and o.owner_user_id = auth.uid()
+      where o.id = trust_pages.org_id and o.owner_user_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.organizations o
+      where o.id = trust_pages.org_id and o.owner_user_id = (select auth.uid())
     )
   );
