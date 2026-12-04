@@ -133,6 +133,12 @@ function extractCertificateChain(socket: tls.TLSSocket): {
         ? inspectPublicKey(rawBuffer)
         : { algorithm: 'Unknown', isQuantumSafe: false };
 
+    const validToStr = current.valid_to ?? '';
+    const parsedExpiry = validToStr ? Date.parse(validToStr) : Number.NaN;
+    const daysRemaining = Number.isFinite(parsedExpiry)
+      ? Math.ceil((parsedExpiry - Date.now()) / (1000 * 60 * 60 * 24))
+      : undefined;
+
     chain.push({
       subject: formatDistinguishedName(
         current.subject as unknown as Record<string, string | string[]>
@@ -143,7 +149,8 @@ function extractCertificateChain(socket: tls.TLSSocket): {
       algorithm: keyInfo.algorithm,
       keyBits: keyInfo.keyBits,
       validFrom: current.valid_from ?? '',
-      validTo: current.valid_to ?? '',
+      validTo: validToStr,
+      daysRemaining,
       isQuantumSafe: keyInfo.isQuantumSafe,
       sizeBytes,
     });

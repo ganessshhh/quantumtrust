@@ -3,12 +3,14 @@ import type {
   FrameworkAssessment,
   PqcGrade,
   ScanRecommendation,
+  ScorePillars,
   TlsProbeResult,
 } from './types.js';
 
 export interface ScoringOutput {
   score: number;
   grade: PqcGrade;
+  pillars: ScorePillars;
   frameworks: FrameworkAssessment[];
   recommendations: ScanRecommendation[];
 }
@@ -32,6 +34,12 @@ export function evaluateScan(
     return {
       score: 0,
       grade: 'F',
+      pillars: {
+        transport: { score: 0, max: 45, note: 'TLS handshake failed' },
+        certificates: { score: 0, max: 20, note: 'Certificate chain unverified' },
+        authEdge: { score: 0, max: 20, note: 'HTTP/edge inspection unavailable' },
+        breakage: { score: 0, max: 15, note: 'Endpoint unreachable' },
+      },
       frameworks: [
         {
           framework: 'NIST IR 8547',
@@ -69,14 +77,17 @@ export function evaluateScan(
     };
   }
 
-  let score = 0;
+  let transportScore = 0;
+  let certScore = 0;
+  let authEdgeScore = 0;
+  let breakageScore = 0;
 
   // -------------------------------------------------------------------------
   // Pillar 1: Transport & Hybrid PQC Key Exchange (45 points)
   // -------------------------------------------------------------------------
   const isTls13 = tls.protocol === 'TLSv1.3';
   if (isTls13) {
-    score += 15;
+    transportScore += 15;
   } else {
     recommendations.push({
       id: 'upgrade-tls-13',
@@ -90,7 +101,7 @@ export function evaluateScan(
   }
 
   if (tls.supportsHybridMlKem) {
-    score += 30;
+    transportScore += 30;
   } else {
     recommendations.push({
       id: 'enable-mlkem',
@@ -116,17 +127,17 @@ export function evaluateScan(
     (leafCert.keyBits ?? 2048) < 2048;
 
   if (hasPqcCert) {
-    score += 20;
+    certScore += 20;
   } else if (leafCert && !isWeakRsa) {
     // Classical leaf certs are currently expected globally while public WebPKI PQC roots mature
-    score += 14;
+    certScore += 14;
     if (leafCert.algorithm.startsWith('ECDSA')) {
-      score += 2; // Cleaner size baseline before migrating to ML-DSA
+      certScore += 2; // Cleaner size baseline before migrating to ML-DSA
     }
     if (tls.totalCertChainBytes <= 10_000) {
-      score += 4;
+      certScore += 4;
     } else if (tls.totalCertChainBytes <= 15_000) {
-      score += 2;
+      certScore += 2;
       recommendations.push({
         id: 'cert-chain-size-warning',
         severity: 'warning',
@@ -148,7 +159,7 @@ export function evaluateScan(
       });
     }
   } else if (isWeakRsa) {
-    score += 4;
+    certScore += 4;
     recommendations.push({
       id: 'weak-rsa-cert',
       severity: 'critical',
@@ -164,23 +175,25 @@ export function evaluateScan(
   // Pillar 3: Auth Tokens, Edge Visibility & HSTS (20 points)
   // -------------------------------------------------------------------------
   if (authEdge.hstsEnabled) {
-    score += 8;
+    authEdgeScore += 8;
   } else {
+    const redirectHint = authEdge.redirectLocation
+      ? ` Note: root returned HTTP ${authEdge.httpStatus ?? 301} redirecting to ${authEdge.redirectLocation} — verify HSTS is also set on the apex domain before redirect.`
+      : '';
     recommendations.push({
       id: 'enable-hsts',
       severity: 'warning',
       layer: 'transport',
       title: 'Enable Strict-Transport-Security (HSTS)',
-      detail:
-        'No HSTS header was detected, leaving clients exposed to downgrade attacks prior to TLS 1.3 / PQC negotiation.',
+      detail: `No HSTS header was detected on the scanned root response, leaving clients exposed to downgrade attacks prior to TLS 1.3 / PQC negotiation.${redirectHint}`,
       remediation:
-        'Add header `Strict-Transport-Security: max-age=31536000; includeSubDomains` at your edge or reverse proxy.',
+        'Add header `Strict-Transport-Security: max-age=31536000; includeSubDomains` at your edge or reverse proxy (including on apex redirect responses).',
     });
   }
 
   if (authEdge.oidcDiscovered || authEdge.jwksAlgorithms.length > 0) {
     if (authEdge.hasQuantumVulnerableJwtKeys) {
-      score += 6;
+      authEdgeScore += 6;
       recommendations.push({
         id: 'mldsa-jwt-bloat-risk',
         severity: 'warning',
@@ -191,15 +204,15 @@ export function evaluateScan(
           'Avoid storing raw JWTs in browser cookies (use opaque session IDs backed by server-side stores), raise proxy `large_client_header_buffers` to 16–32 KB, and audit DB `VARCHAR` columns storing tokens or public keys.',
       });
     } else {
-      score += 12;
+      authEdgeScore += 12;
     }
   } else {
     // No public OIDC/JWKS exposed at root — give neutral-positive baseline
-    score += 10;
+    authEdgeScore += 10;
   }
 
   if (authEdge.edgeProvider && tls.supportsHybridMlKem) {
-    score += 2;
+    authEdgeScore += 2;
     recommendations.push({
       id: 'verify-origin-pqc',
       severity: 'info',
@@ -215,11 +228,11 @@ export function evaluateScan(
   // Pillar 4: Breakage & Fragmentation Resilience (15 points)
   // -------------------------------------------------------------------------
   if (tls.fragmentationRisk === 'low') {
-    score += 15;
+    breakageScore += 15;
   } else if (tls.fragmentationRisk === 'medium') {
-    score += 9;
+    breakageScore += 9;
   } else if (tls.fragmentationRisk === 'high') {
-    score += 0;
+    breakageScore += 0;
     recommendations.push({
       id: 'middlebox-fragmentation',
       severity: 'critical',
@@ -230,6 +243,42 @@ export function evaluateScan(
         'Audit firewalls, WAFs, and legacy load balancers in front of this endpoint for TLS 1.3 multi-packet ClientHello inspection bugs; update appliance firmware or move TLS termination to a PQC-capable edge.',
     });
   }
+
+  const pillars: ScorePillars = {
+    transport: {
+      score: Math.min(45, transportScore),
+      max: 45,
+      note: tls.supportsHybridMlKem
+        ? `${tls.protocol ?? 'TLSv1.3'} + ${tls.negotiatedGroup ?? 'X25519MLKEM768'}`
+        : `${tls.protocol ?? 'TLS'} classical-only (missing ML-KEM)`,
+    },
+    certificates: {
+      score: Math.min(20, certScore),
+      max: 20,
+      note: leafCert
+        ? `${leafCert.algorithm} · ${tls.totalCertChainBytes.toLocaleString()} B chain`
+        : 'No certificate chain',
+    },
+    authEdge: {
+      score: Math.min(20, authEdgeScore),
+      max: 20,
+      note: [
+        authEdge.hstsEnabled ? 'HSTS on' : 'HSTS missing (-8)',
+        authEdge.oidcDiscovered ? 'OIDC exposed' : 'No root OIDC',
+      ].join(' · '),
+    },
+    breakage: {
+      score: Math.min(15, breakageScore),
+      max: 15,
+      note: `${tls.fragmentationRisk} fragmentation risk`,
+    },
+  };
+
+  const score =
+    pillars.transport.score +
+    pillars.certificates.score +
+    pillars.authEdge.score +
+    pillars.breakage.score;
 
   const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
   const grade = scoreToGrade(clampedScore);
@@ -274,6 +323,7 @@ export function evaluateScan(
   return {
     score: clampedScore,
     grade,
+    pillars,
     frameworks,
     recommendations,
   };

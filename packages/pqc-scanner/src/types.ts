@@ -21,6 +21,7 @@ export interface CertSummary {
   keyBits?: number;
   validFrom: string;
   validTo: string;
+  daysRemaining?: number;
   isQuantumSafe: boolean;
   sizeBytes: number;
 }
@@ -42,6 +43,8 @@ export interface TlsProbeResult {
 }
 
 export interface AuthEdgeProbeResult {
+  httpStatus?: number;
+  redirectLocation?: string | null;
   edgeProvider: string | null;
   serverHeader: string | null;
   hstsEnabled: boolean;
@@ -52,6 +55,19 @@ export interface AuthEdgeProbeResult {
   projectedMlDsa65JwtBytes: number;
   cookie4KbRisk: RiskLevel;
   header8KbRisk: RiskLevel;
+}
+
+export interface PillarScore {
+  score: number;
+  max: number;
+  note: string;
+}
+
+export interface ScorePillars {
+  transport: PillarScore;
+  certificates: PillarScore;
+  authEdge: PillarScore;
+  breakage: PillarScore;
 }
 
 export interface FrameworkAssessment {
@@ -78,6 +94,7 @@ export interface PqcScanReport {
   opensslVersion: string;
   score: number;
   grade: PqcGrade;
+  pillars?: ScorePillars;
   tls: TlsProbeResult;
   authEdge: AuthEdgeProbeResult;
   frameworks: FrameworkAssessment[];

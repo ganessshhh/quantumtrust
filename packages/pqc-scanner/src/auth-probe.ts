@@ -206,6 +206,12 @@ export async function probeAuthEdge(
   }
 
   const headers = rootRes?.headers ?? {};
+  const httpStatus = rootRes?.statusCode;
+  const rawLocation = getHeaderString(headers, 'location');
+  const redirectLocation =
+    httpStatus && httpStatus >= 300 && httpStatus < 400 && rawLocation
+      ? rawLocation.slice(0, 200)
+      : null;
   const edgeProvider = detectEdgeProvider(headers);
   const rawServer = getHeaderString(headers, 'server');
   const serverHeader = rawServer ? rawServer.slice(0, 120) : null;
@@ -300,6 +306,8 @@ export async function probeAuthEdge(
   }
 
   return {
+    httpStatus,
+    redirectLocation,
     edgeProvider,
     serverHeader,
     hstsEnabled,

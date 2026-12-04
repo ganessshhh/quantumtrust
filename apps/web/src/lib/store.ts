@@ -134,3 +134,31 @@ export async function getLatestScanForDomain(
     return null;
   }
 }
+
+export async function getRecentScans(limit = 6): Promise<PqcScanReport[]> {
+  const byId = new Map<string, PqcScanReport>(memoryById);
+
+  try {
+    const entries = await readdir(DATA_DIR);
+    for (const entry of entries) {
+      if (!entry.endsWith('.json')) continue;
+      const id = entry.slice(0, -5);
+      if (byId.has(id)) continue;
+      const safePath = resolveSafeReportPath(id);
+      if (!safePath) continue;
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- path constrained by strict UUID v4 + path.relative check
+      const raw = await readFile(safePath, 'utf8').catch(() => null);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as PqcScanReport;
+      if (parsed && typeof parsed.id === 'string' && isValidReportId(parsed.id)) {
+        byId.set(parsed.id, parsed);
+      }
+    }
+  } catch {
+    // Ignore read errors if data dir does not exist yet
+  }
+
+  return Array.from(byId.values())
+    .sort((a, b) => (b.scannedAt > a.scannedAt ? 1 : -1))
+    .slice(0, limit);
+}

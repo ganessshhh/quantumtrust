@@ -29,7 +29,7 @@ export async function scanDomain(
     probeAuthEdge(target, Math.min(timeoutMs, 5000)),
   ]);
 
-  const { score, grade, frameworks, recommendations } = evaluateScan(
+  const { score, grade, pillars, frameworks, recommendations } = evaluateScan(
     tls,
     authEdge
   );
@@ -42,6 +42,7 @@ export async function scanDomain(
     opensslVersion: process.versions.openssl,
     score,
     grade,
+    pillars,
     tls,
     authEdge,
     frameworks,
