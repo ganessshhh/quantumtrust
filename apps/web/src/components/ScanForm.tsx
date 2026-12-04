@@ -5,17 +5,17 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Globe, Loader2, ShieldAlert } from 'lucide-react';
 
 const SAMPLE_TARGETS = [
-  { domain: 'cloudflare.com', tag: 'Hybrid A+' },
-  { domain: 'github.com', tag: 'Classical' },
-  { domain: 'accounts.google.com', tag: 'OIDC / JWKS' },
-  { domain: 'stripe.com', tag: 'Fintech' },
+  { domain: 'cloudflare.com', hint: 'Hybrid' },
+  { domain: 'github.com', hint: 'Classical' },
+  { domain: 'accounts.google.com', hint: 'OIDC' },
+  { domain: 'stripe.com', hint: 'Fintech' },
 ];
 
 const SCAN_STAGES = [
-  'Resolving DNS & enforcing SSRF IP blocklist…',
-  'Handshaking X25519MLKEM768 vs X25519 baseline…',
-  'Inspecting certificate chain & OIDC/JWKS bloat…',
-  'Mapping NIST IR 8547, EU NIS2 & RBI Q-SAFE…',
+  'Resolving DNS and validating public IP range…',
+  'Probing TLS 1.3 X25519MLKEM768 vs X25519 baseline…',
+  'Inspecting certificate chain and OIDC/JWKS endpoints…',
+  'Calculating score and regulatory mapping…',
 ];
 
 interface ScanFormProps {
@@ -44,7 +44,7 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
   async function runScan(targetDomain: string) {
     const trimmed = targetDomain.trim();
     if (!trimmed) {
-      setError('Please enter a public domain name (e.g., github.com).');
+      setError('Enter a public domain name (for example, github.com).');
       return;
     }
 
@@ -64,7 +64,7 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
       };
 
       if (!response.ok || !data.id) {
-        setError(data.error ?? 'Scan failed. Please verify the domain and try again.');
+        setError(data.error ?? 'Scan failed. Check the domain and try again.');
         setIsScanning(false);
         return;
       }
@@ -86,7 +86,7 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
     return (
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
         <div className="relative flex items-center">
-          <Globe className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-500" />
+          <Globe className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
             name="domain"
@@ -96,13 +96,13 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
             aria-label="Scan another domain"
             spellCheck={false}
             disabled={isScanning}
-            className="w-48 rounded-lg border border-slate-700/80 bg-slate-950/90 py-1.5 pl-8 pr-3 font-mono text-xs text-slate-100 placeholder-slate-500 outline-none transition focus:border-emerald-500/70 sm:w-60"
+            className="w-48 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 font-mono text-xs text-slate-900 placeholder-slate-400 shadow-2xs outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 sm:w-56"
           />
         </div>
         <button
           type="submit"
           disabled={isScanning}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-60"
         >
           {isScanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Scan'}
         </button>
@@ -114,37 +114,37 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
     <div className="w-full max-w-2xl">
       <form
         onSubmit={handleSubmit}
-        className="group relative flex flex-col gap-2.5 rounded-2xl border border-slate-700/70 bg-slate-900/90 p-2 shadow-[0_0_50px_-15px_rgba(16,185,129,0.35)] backdrop-blur-md transition focus-within:border-emerald-500/60 sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm transition focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/10 sm:flex-row sm:items-center"
       >
         <div className="relative flex flex-1 items-center">
-          <Globe className="pointer-events-none absolute left-4 h-4.5 w-4.5 text-slate-400 transition group-focus-within:text-emerald-400" />
+          <Globe className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             name="domain"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
-            placeholder="Enter domain (e.g. github.com, api.company.com)"
-            aria-label="Domain to scan for Post-Quantum Cryptography readiness"
+            placeholder="api.yourcompany.com"
+            aria-label="Domain to audit for Post-Quantum Cryptography readiness"
             autoComplete="off"
             spellCheck={false}
             disabled={isScanning}
-            className="w-full rounded-xl bg-slate-950/80 py-3.5 pl-11 pr-4 font-mono text-sm text-white placeholder-slate-500 outline-none ring-1 ring-slate-800/90 transition focus:ring-emerald-500/50 disabled:opacity-60"
+            className="w-full rounded-lg bg-transparent py-2.5 pl-10 pr-3 font-mono text-sm text-slate-900 placeholder-slate-400 outline-none disabled:opacity-60"
           />
         </div>
 
         <button
           type="submit"
           disabled={isScanning}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isScanning ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Probing Live…
+              Probing live…
             </>
           ) : (
             <>
-              Run PQC Check
+              Run PQC check
               <ArrowRight className="h-4 w-4" />
             </>
           )}
@@ -152,13 +152,13 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
       </form>
 
       {isScanning ? (
-        <div className="mt-3 flex items-center justify-center gap-2 font-mono text-xs text-emerald-300">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-          <span>{SCAN_STAGES[stageIdx]}</span>
-        </div>
+        <p className="mt-3 flex items-center gap-2 font-mono text-xs text-indigo-700">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          {SCAN_STAGES[stageIdx]}
+        </p>
       ) : (
-        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400">
-          <span className="text-slate-500">Compare live examples:</span>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span>Try live:</span>
           {SAMPLE_TARGETS.map((sample) => (
             <button
               key={sample.domain}
@@ -167,12 +167,10 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
                 setDomain(sample.domain);
                 void runScan(sample.domain);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1 font-mono text-[11px] text-slate-200 transition hover:border-emerald-500/50 hover:bg-slate-800/80 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
             >
               <span>{sample.domain}</span>
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 font-sans text-[10px] text-slate-400">
-                {sample.tag}
-              </span>
+              <span className="font-sans text-[10px] text-slate-400">{sample.hint}</span>
             </button>
           ))}
         </div>
@@ -181,9 +179,9 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
       {error ? (
         <div
           role="alert"
-          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-950/50 px-4 py-3 text-left text-sm text-rose-200"
+          className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <span>{error}</span>
         </div>
       ) : null}

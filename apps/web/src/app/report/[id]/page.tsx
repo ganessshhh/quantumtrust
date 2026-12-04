@@ -11,61 +11,73 @@ import {
   Info,
   KeyRound,
   Lock,
-  Server,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { evaluateScan } from '@quantumtrust/pqc-scanner';
-import type { RiskLevel, ScorePillars } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade, RiskLevel, ScorePillars } from '@quantumtrust/pqc-scanner';
 import { ReportActions } from '@/components/ReportActions';
 import { ScanForm } from '@/components/ScanForm';
-import { ScoreRing } from '@/components/ScoreRing';
 import { getScanReport, isValidReportId } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-function riskBadge(risk: RiskLevel): string {
-  switch (risk) {
-    case 'low':
-      return 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30';
-    case 'medium':
-      return 'bg-amber-500/15 text-amber-300 ring-amber-500/30';
-    case 'high':
-      return 'bg-rose-500/15 text-rose-300 ring-rose-500/30';
+function gradeTileClasses(grade: PqcGrade): string {
+  switch (grade) {
+    case 'A+':
+    case 'A':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+    case 'B':
+      return 'border-sky-200 bg-sky-50 text-sky-700';
+    case 'C':
+      return 'border-amber-200 bg-amber-50 text-amber-700';
     default:
-      return 'bg-slate-800 text-slate-400 ring-slate-700';
+      return 'border-rose-200 bg-rose-50 text-rose-700';
   }
 }
 
-function frameworkStatusBadge(status: 'on_track' | 'action_needed' | 'at_risk'): {
+function riskPillClasses(risk: RiskLevel): string {
+  switch (risk) {
+    case 'low':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+    case 'medium':
+      return 'border-amber-200 bg-amber-50 text-amber-700';
+    case 'high':
+      return 'border-rose-200 bg-rose-50 text-rose-700';
+    default:
+      return 'border-slate-200 bg-slate-100 text-slate-600';
+  }
+}
+
+function frameworkPill(status: 'on_track' | 'action_needed' | 'at_risk'): {
   label: string;
-  classes: string;
+  className: string;
 } {
   switch (status) {
     case 'on_track':
       return {
-        label: 'On Track',
-        classes: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
+        label: 'On track',
+        className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
       };
     case 'action_needed':
       return {
-        label: 'Action Needed',
-        classes: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
+        label: 'Action needed',
+        className: 'border-amber-200 bg-amber-50 text-amber-700',
       };
     default:
       return {
-        label: 'At Risk',
-        classes: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
+        label: 'At risk',
+        className: 'border-rose-200 bg-rose-50 text-rose-700',
       };
   }
 }
 
 function pillarBarColor(score: number, max: number): string {
   const ratio = max > 0 ? score / max : 0;
-  if (ratio >= 0.85) return 'bg-emerald-400';
-  if (ratio >= 0.6) return 'bg-cyan-400';
-  if (ratio >= 0.4) return 'bg-amber-400';
-  return 'bg-rose-400';
+  if (ratio >= 0.85) return 'bg-emerald-500';
+  if (ratio >= 0.6) return 'bg-indigo-500';
+  if (ratio >= 0.4) return 'bg-amber-500';
+  return 'bg-rose-500';
 }
 
 export default async function ReportPage(props: {
@@ -81,7 +93,6 @@ export default async function ReportPage(props: {
     notFound();
   }
 
-  // Backward-compatible pillar calculation for scans saved before pillars field existed
   const pillars: ScorePillars =
     report.pillars ?? evaluateScan(report.tls, report.authEdge).pillars;
 
@@ -102,7 +113,6 @@ export default async function ReportPage(props: {
     Math.round((report.tls.totalCertChainBytes / 15_000) * 100)
   );
 
-  // Scale JWT size comparison against 8,192-byte Nginx/ALB header limit
   const classicalJwtPct = Math.round((620 / 8192) * 100);
   const mlDsaJwtPct = Math.min(
     100,
@@ -110,49 +120,46 @@ export default async function ReportPage(props: {
   );
 
   const pillarRows = [
-    { key: 'Transport & ML-KEM', data: pillars.transport },
-    { key: 'Certificate Hygiene', data: pillars.certificates },
-    { key: 'Auth, Edge & HSTS', data: pillars.authEdge },
-    { key: 'Breakage Resilience', data: pillars.breakage },
+    { label: 'Transport & ML-KEM', data: pillars.transport },
+    { label: 'Certificate Hygiene', data: pillars.certificates },
+    { label: 'Auth, Edge & HSTS', data: pillars.authEdge },
+    { label: 'Breakage Resilience', data: pillars.breakage },
   ];
 
   return (
-    <div className="space-y-7">
-      {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-6">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-slate-100"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition hover:text-slate-950"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           All scans
         </Link>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <ScanForm compact />
           <ReportActions domain={report.domain} reportId={report.id} />
         </div>
       </div>
 
-      {/* Hero Summary Card + 4-Pillar Breakdown */}
-      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80 shadow-xl shadow-black/30">
-        <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 md:flex-row md:items-center">
-          <div className="space-y-3">
+      {/* Hero Summary Panel + 4-Pillar Scoreboard Strip */}
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="flex flex-col justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-7">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1 font-mono text-xs font-semibold text-white">
-                {report.domain}:{report.port}
-              </span>
               {report.authEdge.edgeProvider ? (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-xs font-medium text-cyan-300">
+                <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-800">
                   <Cloud className="h-3.5 w-3.5" />
                   Edge: {report.authEdge.edgeProvider}
                 </span>
               ) : (
-                <span className="rounded-lg border border-slate-700/80 bg-slate-800/70 px-2.5 py-1 text-xs text-slate-300">
-                  Direct Origin
+                <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                  Direct origin
                 </span>
               )}
               {report.authEdge.httpStatus ? (
-                <span className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1 font-mono text-[11px] text-slate-400">
+                <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600">
                   HTTP {report.authEdge.httpStatus}
                 </span>
               ) : null}
@@ -165,40 +172,57 @@ export default async function ReportPage(props: {
               </span>
             </div>
 
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Post-Quantum Readiness Report
-              </h1>
-              <p className="mt-1 font-mono text-xs text-slate-400">
-                Live probe via OpenSSL {report.opensslVersion} · Target IP{' '}
-                <span className="text-slate-200">{report.tls.resolvedIp ?? 'N/A'}</span>
-                {report.authEdge.redirectLocation ? (
-                  <span className="text-amber-300/90">
-                    {' '}
-                    · Redirects to {report.authEdge.redirectLocation}
-                  </span>
-                ) : null}
-              </p>
-            </div>
+            <h1 className="font-mono text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+              {report.domain}
+              {report.port !== 443 ? (
+                <span className="text-slate-400">:{report.port}</span>
+              ) : null}
+            </h1>
+
+            <p className="font-mono text-xs text-slate-500">
+              OpenSSL {report.opensslVersion} · Resolved IP{' '}
+              <span className="text-slate-800">{report.tls.resolvedIp ?? 'N/A'}</span>
+              {report.authEdge.redirectLocation ? (
+                <span className="text-amber-700">
+                  {' '}
+                  · Redirects to {report.authEdge.redirectLocation}
+                </span>
+              ) : null}
+            </p>
           </div>
 
-          <ScoreRing score={report.score} grade={report.grade} />
+          <div className="flex items-center gap-4">
+            <div className="text-right">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                PQC Score
+              </div>
+              <div className="text-3xl font-bold text-slate-950 tabular-nums">
+                {report.score}
+                <span className="text-base font-normal text-slate-400">/100</span>
+              </div>
+            </div>
+            <div
+              className={`flex h-16 w-16 items-center justify-center rounded-xl border text-3xl font-extrabold tabular-nums ${gradeTileClasses(report.grade)}`}
+            >
+              {report.grade}
+            </div>
+          </div>
         </div>
 
-        {/* 4-Pillar Score Breakdown */}
-        <div className="grid gap-4 border-t border-slate-800/90 bg-slate-950/60 p-5 sm:grid-cols-2 lg:grid-cols-4 sm:px-8">
+        {/* 4-Pillar Breakdown Strip */}
+        <div className="grid gap-5 border-t border-slate-200 bg-slate-50/70 px-6 py-4.5 sm:grid-cols-2 lg:grid-cols-4 sm:px-7">
           {pillarRows.map((row) => {
             const pct = Math.round((row.data.score / row.data.max) * 100);
             return (
-              <div key={row.key} className="space-y-1.5">
+              <div key={row.label} className="space-y-1.5">
                 <div className="flex items-baseline justify-between text-xs">
-                  <span className="font-medium text-slate-300">{row.key}</span>
-                  <span className="font-mono font-semibold text-white">
+                  <span className="font-medium text-slate-700">{row.label}</span>
+                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
                     {row.data.score}
-                    <span className="text-slate-500">/{row.data.max}</span>
+                    <span className="font-normal text-slate-400">/{row.data.max}</span>
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/90">
                   <div
                     className={`h-full rounded-full ${pillarBarColor(row.data.score, row.data.max)}`}
                     style={{ width: `${pct}%` }}
@@ -215,95 +239,108 @@ export default async function ReportPage(props: {
 
       {/* Edge-Termination Scope Callout */}
       {report.authEdge.edgeProvider && report.tls.supportsHybridMlKem ? (
-        <section className="flex items-start gap-3 rounded-2xl border border-cyan-500/25 bg-cyan-950/25 px-5 py-4">
-          <Cloud className="mt-0.5 h-5 w-5 shrink-0 text-cyan-400" />
-          <div className="text-xs leading-relaxed text-cyan-100/90">
-            <span className="font-semibold text-cyan-300">
-              Edge-Terminated PQC Detected ({report.authEdge.edgeProvider}):{' '}
-            </span>
+        <section className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/70 px-5 py-3.5 text-xs leading-relaxed text-sky-950">
+          <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+          <p>
+            <strong className="font-semibold">
+              Edge-terminated PQC ({report.authEdge.edgeProvider}):{' '}
+            </strong>
             {report.authEdge.edgeProvider} automatically negotiates{' '}
-            <code className="rounded bg-cyan-950 px-1 py-0.5 font-mono text-cyan-200">
+            <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px] text-sky-900">
               {report.tls.negotiatedGroup}
             </code>{' '}
-            for client-to-edge connections — which is why domains hosted on the same edge share
-            similar transport scores. For full enterprise RFP compliance, also verify{' '}
-            <strong>edge-to-origin TLS</strong>, <strong>JWT/session signing keys</strong>, and{' '}
-            <strong>internal database schemas</strong>.
-          </div>
+            for client-to-edge traffic — which is why domains on the same CDN share similar
+            transport scores. Full audit readiness also covers edge-to-origin TLS, JWT signing
+            keys, and internal database column sizing.
+          </p>
         </section>
       ) : null}
 
-      {/* Telemetry Grid */}
-      <section className="grid gap-5 lg:grid-cols-2">
-        {/* 1. Transport & Hybrid KEM */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-6">
+      {/* Two Clean Side-by-Side Technical Panels (flat key-value rows inside) */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        {/* Panel 1: Transport & Hybrid ML-KEM */}
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-              <Lock className="h-4.5 w-4.5 text-emerald-400" />
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Lock className="h-4 w-4 text-indigo-600" />
               Transport &amp; Hybrid ML-KEM
             </h2>
             {report.tls.supportsHybridMlKem ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/30">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                ML-KEM Active
+                ML-KEM active
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-medium text-rose-300 ring-1 ring-rose-500/30">
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
                 <XCircle className="h-3.5 w-3.5" />
-                Classical Only
+                Classical only
               </span>
             )}
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-xl border border-slate-800/80 bg-slate-950/70 p-3">
-              <dt className="text-[11px] text-slate-500">TLS Protocol</dt>
-              <dd className="mt-1 font-mono font-semibold text-slate-100">
+          <dl className="divide-y divide-slate-100 text-sm">
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">TLS Protocol</dt>
+              <dd className="font-mono font-medium text-slate-900">
                 {report.tls.protocol ?? 'Unavailable'}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-950/70 p-3">
-              <dt className="text-[11px] text-slate-500">Negotiated Group</dt>
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">Negotiated Group</dt>
               <dd
-                className={`mt-1 font-mono font-semibold ${
-                  report.tls.supportsHybridMlKem ? 'text-emerald-300' : 'text-amber-300'
+                className={`font-mono font-semibold ${
+                  report.tls.supportsHybridMlKem ? 'text-emerald-700' : 'text-amber-700'
                 }`}
               >
                 {report.tls.negotiatedGroup ?? 'None'}
               </dd>
             </div>
-            <div className="col-span-2 rounded-xl border border-slate-800/80 bg-slate-950/70 p-3">
-              <dt className="text-[11px] text-slate-500">Cipher Suite</dt>
-              <dd className="mt-1 truncate font-mono text-xs text-slate-200" title={report.tls.cipher}>
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">Cipher Suite</dt>
+              <dd className="truncate font-mono text-xs text-slate-700" title={report.tls.cipher}>
                 {report.tls.cipher ?? 'N/A'}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">Fragmentation Risk</dt>
+              <dd>
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${riskPillClasses(report.tls.fragmentationRisk)}`}
+                >
+                  {report.tls.fragmentationRisk}
+                </span>
               </dd>
             </div>
           </dl>
 
-          {/* Visual Latency Comparison */}
-          <div className="mt-4 space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+          <p className="mt-3 text-xs leading-relaxed text-slate-600">
+            {report.tls.fragmentationNote}
+          </p>
+
+          {/* Handshake Latency Bars */}
+          <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-300">Handshake Latency Comparison</span>
+              <span className="font-medium text-slate-700">Handshake latency</span>
               {latencyDelta !== null ? (
-                <span className="font-mono text-[11px] text-slate-400">
-                  Delta: {latencyDelta >= 0 ? '+' : ''}
-                  {latencyDelta} ms
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  {latencyDelta >= 0 ? '+' : ''}
+                  {latencyDelta} ms delta
                 </span>
               ) : null}
             </div>
-            <div className="space-y-2 font-mono text-[11px]">
+            <div className="space-y-2 font-mono text-xs tabular-nums">
               <div>
-                <div className="mb-1 flex justify-between text-slate-400">
+                <div className="mb-1 flex justify-between text-slate-700">
                   <span>Hybrid PQC ClientHello</span>
-                  <span className="text-emerald-300">
+                  <span className="font-medium text-slate-900">
                     {report.tls.hybridHandshakeMs !== undefined
                       ? `${report.tls.hybridHandshakeMs} ms`
                       : 'N/A'}
                   </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-800">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-full rounded-full bg-emerald-400"
+                    className="h-full rounded-full bg-indigo-600"
                     style={{
                       width: `${Math.round(((report.tls.hybridHandshakeMs ?? 0) / maxLatency) * 100)}%`,
                     }}
@@ -311,17 +348,17 @@ export default async function ReportPage(props: {
                 </div>
               </div>
               <div>
-                <div className="mb-1 flex justify-between text-slate-400">
+                <div className="mb-1 flex justify-between text-slate-500">
                   <span>Classical X25519 Baseline</span>
-                  <span className="text-cyan-300">
+                  <span>
                     {report.tls.classicalHandshakeMs !== undefined
                       ? `${report.tls.classicalHandshakeMs} ms`
                       : 'N/A'}
                   </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-800">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-full rounded-full bg-cyan-400"
+                    className="h-full rounded-full bg-slate-400"
                     style={{
                       width: `${Math.round(((report.tls.classicalHandshakeMs ?? 0) / maxLatency) * 100)}%`,
                     }}
@@ -330,84 +367,81 @@ export default async function ReportPage(props: {
               </div>
             </div>
           </div>
-
-          <div className="mt-4 rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-300">
-                ClientHello Fragmentation / Middlebox Risk
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ring-1 ${riskBadge(report.tls.fragmentationRisk)}`}
-              >
-                {report.tls.fragmentationRisk}
-              </span>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-400">
-              {report.tls.fragmentationNote}
-            </p>
-          </div>
         </div>
 
-        {/* 2. Auth, Edge & ML-DSA Bloat */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-6">
+        {/* Panel 2: Edge, Auth & ML-DSA Bloat */}
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-              <KeyRound className="h-4.5 w-4.5 text-cyan-400" />
-              Edge, Auth &amp; ML-DSA Token Bloat
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <KeyRound className="h-4 w-4 text-indigo-600" />
+              Edge, Auth &amp; Token Bloat
             </h2>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                 report.authEdge.hstsEnabled
-                  ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-300 ring-amber-500/30'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-700'
               }`}
             >
               HSTS: {report.authEdge.hstsEnabled ? 'Enabled' : 'Missing'}
             </span>
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-xl border border-slate-800/80 bg-slate-950/70 p-3">
-              <dt className="text-[11px] text-slate-500">CDN / Edge Provider</dt>
-              <dd className="mt-1 font-medium text-slate-100">
+          <dl className="divide-y divide-slate-100 text-sm">
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">CDN / Edge Provider</dt>
+              <dd className="font-medium text-slate-900">
                 {report.authEdge.edgeProvider ?? 'Direct / Unidentified'}
               </dd>
             </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-950/70 p-3">
-              <dt className="text-[11px] text-slate-500">Server Header</dt>
-              <dd className="mt-1 truncate font-mono text-xs text-slate-200">
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">Server Header</dt>
+              <dd className="truncate font-mono text-xs text-slate-700">
                 {report.authEdge.serverHeader ?? 'Hidden'}
               </dd>
             </div>
-            <div className="col-span-2 rounded-xl border border-slate-800/80 bg-slate-950/70 p-3">
-              <dt className="text-[11px] text-slate-500">Public OIDC / JWKS Signing Keys</dt>
-              <dd className="mt-1 font-mono text-xs text-slate-200">
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">Public OIDC / JWKS</dt>
+              <dd className="font-mono text-xs text-slate-700">
                 {report.authEdge.jwksAlgorithms.length > 0
                   ? report.authEdge.jwksAlgorithms.join(', ')
                   : report.authEdge.oidcDiscovered
-                    ? `OIDC issuer discovered (${report.authEdge.oidcIssuer ?? 'unknown'})`
-                    : 'No public OIDC / JWKS exposed at root'}
+                    ? 'OIDC issuer discovered'
+                    : 'Not exposed at root'}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-slate-500">4 KB Cookie / 8 KB Header</dt>
+              <dd className="flex items-center gap-1.5">
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${riskPillClasses(report.authEdge.cookie4KbRisk)}`}
+                >
+                  {report.authEdge.cookie4KbRisk}
+                </span>
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${riskPillClasses(report.authEdge.header8KbRisk)}`}
+                >
+                  {report.authEdge.header8KbRisk}
+                </span>
               </dd>
             </div>
           </dl>
 
-          {/* Visual ML-DSA-65 JWT Bloat Meter */}
-          <div className="mt-4 space-y-2.5 rounded-xl border border-slate-800/80 bg-slate-950/60 p-3.5">
+          {/* ML-DSA-65 JWT Bloat Meter */}
+          <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-300">
-                Projected Token Size vs. Infrastructure Walls
-              </span>
-              <span className="font-mono text-[11px] text-amber-300">
+              <span className="font-medium text-slate-700">Projected ML-DSA-65 JWT size</span>
+              <span className="font-mono text-[11px] font-semibold text-amber-700 tabular-nums">
                 ~{report.authEdge.projectedMlDsa65JwtBytes.toLocaleString()} B
               </span>
             </div>
-            <div className="space-y-2 font-mono text-[11px]">
+            <div className="space-y-2 font-mono text-xs tabular-nums">
               <div>
-                <div className="mb-1 flex justify-between text-slate-400">
+                <div className="mb-1 flex justify-between text-slate-500">
                   <span>Classical JWT (RS256 / ES256)</span>
                   <span>~620 B</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-800">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
                     className="h-full rounded-full bg-slate-400"
                     style={{ width: `${classicalJwtPct}%` }}
@@ -415,129 +449,109 @@ export default async function ReportPage(props: {
                 </div>
               </div>
               <div>
-                <div className="mb-1 flex justify-between text-slate-400">
+                <div className="mb-1 flex justify-between text-slate-800">
                   <span>Post-Quantum JWT (ML-DSA-65)</span>
-                  <span className="text-amber-300">
+                  <span className="font-medium">
                     ~{report.authEdge.projectedMlDsa65JwtBytes.toLocaleString()} B
                   </span>
                 </div>
-                <div className="relative h-2 w-full rounded-full bg-slate-800">
+                <div className="relative h-2 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-400"
+                    className="h-full rounded-full bg-amber-500"
                     style={{ width: `${mlDsaJwtPct}%` }}
                   />
-                  {/* 4 KB RFC 6265 Cookie Wall marker at 50% of 8 KB */}
                   <div
-                    className="absolute top-0 h-2 w-0.5 bg-rose-400"
+                    className="absolute top-0 h-2 w-0.5 bg-rose-600"
                     style={{ left: '50%' }}
                     title="4 KB RFC 6265 Cookie Limit"
                   />
                 </div>
                 <div className="mt-1 flex justify-between text-[10px] text-slate-500">
                   <span>0 B</span>
-                  <span className="text-rose-400">▲ 4 KB Cookie Wall</span>
+                  <span className="font-medium text-rose-600">▲ 4 KB cookie wall</span>
                   <span>8 KB Nginx/ALB</span>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">4 KB Cookie Risk</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ring-1 ${riskBadge(report.authEdge.cookie4KbRisk)}`}
-                >
-                  {report.authEdge.cookie4KbRisk}
-                </span>
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">8 KB Header Risk</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ring-1 ${riskBadge(report.authEdge.header8KbRisk)}`}
-                >
-                  {report.authEdge.header8KbRisk}
-                </span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Certificate Chain */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/65 p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-            <FileKey2 className="h-4.5 w-4.5 text-emerald-400" />
+      {/* Certificate Chain Panel */}
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/90 px-6 py-4">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <FileKey2 className="h-4 w-4 text-indigo-600" />
             Certificate Chain &amp; PQC Size Budget
           </h2>
-          <div className="font-mono text-xs text-slate-300">
-            Total chain: {report.tls.totalCertChainBytes.toLocaleString()} / 15,000 B ({certBudgetPct}%)
+          <span className="font-mono text-xs text-slate-600 tabular-nums">
+            {report.tls.totalCertChainBytes.toLocaleString()} / 15,000 B ({certBudgetPct}%)
+          </span>
+        </div>
+
+        <div className="px-6 pt-4">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full ${
+                certBudgetPct > 85
+                  ? 'bg-rose-500'
+                  : certBudgetPct > 65
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+              }`}
+              style={{ width: `${certBudgetPct}%` }}
+            />
           </div>
         </div>
 
-        <div className="mb-5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
-          <div
-            className={`h-full rounded-full ${
-              certBudgetPct > 85
-                ? 'bg-rose-500'
-                : certBudgetPct > 65
-                  ? 'bg-amber-400'
-                  : 'bg-emerald-400'
-            }`}
-            style={{ width: `${certBudgetPct}%` }}
-          />
-        </div>
-
         {report.tls.certificateChain.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 text-slate-400">
-                <tr>
-                  <th className="py-2 pr-4 font-medium">Subject</th>
-                  <th className="py-2 pr-4 font-medium">Issuer</th>
-                  <th className="py-2 pr-4 font-medium">Algorithm</th>
-                  <th className="py-2 pr-4 font-medium">Expiry</th>
-                  <th className="py-2 pr-4 font-medium">DER Size</th>
-                  <th className="py-2 font-medium">PQC Status</th>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-y border-slate-200/80 bg-slate-50/70 font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-2.5 font-medium">Subject</th>
+                  <th className="px-4 py-2.5 font-medium">Issuer</th>
+                  <th className="px-4 py-2.5 font-medium">Algorithm</th>
+                  <th className="px-4 py-2.5 font-medium">Expiry</th>
+                  <th className="px-4 py-2.5 font-medium">DER Size</th>
+                  <th className="px-6 py-2.5 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-100">
                 {report.tls.certificateChain.map((cert, idx) => (
-                  <tr key={`${cert.subject}-${idx}`} className="text-slate-200">
-                    <td className="py-2.5 pr-4 font-mono">{cert.subject}</td>
-                    <td className="py-2.5 pr-4 text-slate-400">{cert.issuer}</td>
-                    <td className="py-2.5 pr-4 font-mono">{cert.algorithm}</td>
-                    <td className="py-2.5 pr-4 font-mono">
+                  <tr key={`${cert.subject}-${idx}`} className="text-slate-700">
+                    <td className="px-6 py-3 font-mono font-medium text-slate-900">
+                      {cert.subject}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">{cert.issuer}</td>
+                    <td className="px-4 py-3 font-mono">{cert.algorithm}</td>
+                    <td className="px-4 py-3 font-mono tabular-nums">
                       {cert.daysRemaining !== undefined ? (
                         <span
                           className={
                             cert.daysRemaining < 15
-                              ? 'text-rose-400'
+                              ? 'font-semibold text-rose-600'
                               : cert.daysRemaining < 45
-                                ? 'text-amber-300'
-                                : 'text-slate-300'
+                                ? 'text-amber-700'
+                                : 'text-slate-600'
                           }
                         >
                           {cert.daysRemaining}d left
                         </span>
                       ) : (
-                        <span className="text-slate-500">—</span>
+                        <span className="text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-slate-300">
+                    <td className="px-4 py-3 font-mono text-slate-600 tabular-nums">
                       {cert.sizeBytes.toLocaleString()} B
                     </td>
-                    <td className="py-2.5">
+                    <td className="px-6 py-3">
                       {cert.isQuantumSafe ? (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300">
-                          Quantum-Safe
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                          Quantum-safe
                         </span>
                       ) : (
-                        <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">
                           Classical WebPKI
                         </span>
                       )}
@@ -548,38 +562,38 @@ export default async function ReportPage(props: {
             </table>
           </div>
         ) : (
-          <p className="text-xs text-slate-400">
+          <p className="p-6 text-xs text-slate-500">
             No verified certificate chain available for this target.
           </p>
         )}
       </section>
 
-      {/* Regulatory Readiness */}
+      {/* Regulatory Readiness — 3 Clean White Panels */}
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-          <ShieldCheck className="h-4.5 w-4.5 text-emerald-400" />
-          Regulatory &amp; Procurement Readiness Mapping
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <ShieldCheck className="h-4 w-4 text-indigo-600" />
+          Regulatory &amp; Procurement Mapping
         </h2>
         <div className="grid gap-4 md:grid-cols-3">
           {report.frameworks.map((fw) => {
-            const badge = frameworkStatusBadge(fw.status);
+            const pill = frameworkPill(fw.status);
             return (
               <div
                 key={fw.framework}
-                className="rounded-2xl border border-slate-800 bg-slate-900/65 p-5"
+                className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-white">{fw.framework}</h3>
+                  <h3 className="text-sm font-semibold text-slate-900">{fw.framework}</h3>
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${badge.classes}`}
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${pill.className}`}
                   >
-                    {badge.label}
+                    {pill.label}
                   </span>
                 </div>
-                <p className="mt-2 font-mono text-[11px] text-slate-400">
-                  Milestone: {fw.nextMilestone}
+                <p className="mt-1.5 font-mono text-[11px] text-slate-500">
+                  {fw.nextMilestone}
                 </p>
-                <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
+                <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
                   {fw.summary}
                 </p>
               </div>
@@ -588,45 +602,42 @@ export default async function ReportPage(props: {
         </div>
       </section>
 
-      {/* Prioritized Recommendations */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-          <Server className="h-4.5 w-4.5 text-cyan-400" />
-          Prioritized Remediation Actions
-        </h2>
+      {/* Prioritized Remediation Panel */}
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="border-b border-slate-200/90 px-6 py-4">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Prioritized Remediation Actions
+          </h2>
+        </div>
+
         {report.recommendations.length === 0 ? (
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-5 text-sm text-emerald-200">
-            No urgent external PQC transport issues detected. Next step: generate a CycloneDX 1.6
-            CBOM covering internal services, JWT stores, and database schemas.
+          <div className="p-6 text-sm text-emerald-800">
+            No urgent external PQC transport issues detected. Next step: generate a CycloneDX
+            1.6 CBOM covering internal services, JWT stores, and database schemas.
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-slate-100">
             {report.recommendations.map((rec) => (
-              <div
-                key={rec.id}
-                className="rounded-2xl border border-slate-800 bg-slate-900/65 p-5"
-              >
-                <div className="flex items-start gap-3">
-                  {rec.severity === 'critical' ? (
-                    <AlertTriangle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-rose-400" />
-                  ) : rec.severity === 'warning' ? (
-                    <AlertTriangle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-400" />
-                  ) : (
-                    <Info className="mt-0.5 h-4.5 w-4.5 shrink-0 text-cyan-400" />
-                  )}
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-semibold text-white">{rec.title}</h3>
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-400">
-                        {rec.layer}
-                      </span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-slate-300">{rec.detail}</p>
-                    <p className="rounded-lg border border-slate-800/80 bg-slate-950/70 px-3 py-2 text-xs text-emerald-300/90">
-                      <span className="font-semibold text-emerald-400">Remediation: </span>
-                      {rec.remediation}
-                    </p>
+              <div key={rec.id} className="flex items-start gap-3.5 p-6">
+                {rec.severity === 'critical' ? (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                ) : rec.severity === 'warning' ? (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                ) : (
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+                )}
+                <div className="flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-slate-900">{rec.title}</h3>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-500">
+                      {rec.layer}
+                    </span>
                   </div>
+                  <p className="text-xs leading-relaxed text-slate-600">{rec.detail}</p>
+                  <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+                    <span className="font-semibold text-slate-900">Fix: </span>
+                    {rec.remediation}
+                  </p>
                 </div>
               </div>
             ))}
@@ -634,13 +645,13 @@ export default async function ReportPage(props: {
         )}
       </section>
 
-      {/* Collapsible Raw Live Probe Telemetry */}
-      <details className="rounded-2xl border border-slate-800/80 bg-slate-900/40 p-5">
-        <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-300 hover:text-white">
+      {/* Raw OpenSSL Telemetry Drawer */}
+      <details className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs">
+        <summary className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 transition hover:text-slate-950">
           <FileCode2 className="h-4 w-4 text-slate-400" />
-          Inspect Raw Live Probe JSON (OpenSSL {report.opensslVersion})
+          Inspect raw OpenSSL {report.opensslVersion} probe JSON
         </summary>
-        <pre className="mt-4 max-h-96 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-[11px] leading-relaxed text-slate-300">
+        <pre className="mt-3 max-h-96 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4 font-mono text-[11px] leading-relaxed text-slate-800">
           {JSON.stringify(report, null, 2)}
         </pre>
       </details>
