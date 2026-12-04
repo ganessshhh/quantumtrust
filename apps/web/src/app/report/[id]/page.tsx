@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { evaluateScan } from '@quantumtrust/pqc-scanner';
 import type { PqcGrade, RiskLevel, ScorePillars } from '@quantumtrust/pqc-scanner';
+import { AuditPackModal } from '@/components/AuditPackModal';
 import { ReportActions } from '@/components/ReportActions';
 import { ScanForm } from '@/components/ScanForm';
 import { getScanReport, isValidReportId } from '@/lib/store';
@@ -677,6 +678,9 @@ export default async function ReportPage(props: {
           </div>
         )}
       </section>
+
+      {/* Founding Pilot Audit Pack CTA + Modal */}
+      <AuditPackModal domain={report.domain} scanId={report.id} />
 
       {/* Raw OpenSSL Telemetry Drawer */}
       <details className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs dark:border-zinc-800 dark:bg-[#111114]">

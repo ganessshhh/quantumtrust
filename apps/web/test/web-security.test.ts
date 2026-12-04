@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { LeadRequestSchema } from '../src/lib/lead-schema.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import { isValidReportId } from '../src/lib/store.ts';
 import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
@@ -50,5 +51,57 @@ describe('Web App Security Controls', () => {
     const svg = renderPqcBadgeSvg(payload, 'A+ (98/100)', 'A+');
     assert.equal(svg.includes('<script>'), false);
     assert.equal(svg.startsWith('<svg '), true);
+  });
+
+  it('validates /api/leads payloads strictly and rejects extra fields or bad inputs', () => {
+    const valid = LeadRequestSchema.safeParse({
+      email: 'cto@example.com',
+      companyName: 'Acme Corp',
+      domain: 'acme.com',
+      targetFramework: 'NIST IR 8547',
+      notes: 'Need CBOM for enterprise review.',
+      scanId: '550e8400-e29b-41d4-a716-446655440000',
+      website: '',
+    });
+    assert.equal(valid.success, true);
+
+    assert.equal(
+      LeadRequestSchema.safeParse({
+        email: 'not-an-email',
+        companyName: 'Acme',
+        targetFramework: 'Multiple',
+      }).success,
+      false
+    );
+
+    assert.equal(
+      LeadRequestSchema.safeParse({
+        email: 'cto@example.com',
+        companyName: 'Acme',
+        targetFramework: 'Invalid Framework',
+      }).success,
+      false
+    );
+
+    assert.equal(
+      LeadRequestSchema.safeParse({
+        email: 'cto@example.com',
+        companyName: 'Acme',
+        targetFramework: 'Multiple',
+        scanId: '../etc/passwd',
+      }).success,
+      false
+    );
+
+    // Strict mode rejects unexpected mass-assignment properties
+    assert.equal(
+      LeadRequestSchema.safeParse({
+        email: 'cto@example.com',
+        companyName: 'Acme',
+        targetFramework: 'Multiple',
+        isAdmin: true,
+      }).success,
+      false
+    );
   });
 });

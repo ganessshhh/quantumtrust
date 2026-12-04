@@ -73,6 +73,9 @@ export class FixedWindowRateLimiter {
 // 12 live scans per minute per client IP
 export const scanRateLimiter = new FixedWindowRateLimiter(12, 60_000);
 
+// 5 audit pack lead submissions per 10 minutes per client IP
+export const leadRateLimiter = new FixedWindowRateLimiter(5, 600_000);
+
 export function extractClientKey(headers: Headers): string {
   const forwarded = headers.get('x-forwarded-for');
   if (forwarded) {

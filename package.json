@@ -12,9 +12,9 @@
   },
   "scripts": {
     "dev": "npm --workspace=packages/pqc-scanner run build && npm --workspace=apps/web run dev",
-    "build": "npm --workspace=packages/pqc-scanner run build && npm --workspace=apps/web run build",
-    "test": "npm --workspace=packages/pqc-scanner run test && npm --workspace=apps/web run test",
-    "typecheck": "npm --workspace=packages/pqc-scanner run build && npm --workspace=packages/pqc-scanner run typecheck && npm --workspace=apps/web run typecheck",
+    "build": "npm --workspace=packages/pqc-scanner run build && npm --workspace=apps/prober run build && npm --workspace=apps/web run build",
+    "test": "npm --workspace=packages/pqc-scanner run test && npm --workspace=apps/prober run test && npm --workspace=apps/web run test",
+    "typecheck": "npm --workspace=packages/pqc-scanner run build && npm --workspace=packages/pqc-scanner run typecheck && npm --workspace=apps/prober run typecheck && npm --workspace=apps/web run typecheck",
     "lint": "eslint . --max-warnings=0",
     "security:check": "node scripts/security-check.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
