@@ -28,6 +28,8 @@ const SECRET_PATTERNS = [
   { name: 'Private Key Block', regex: /-----BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/g },
   { name: 'Google / Gemini API Key', regex: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   { name: 'Stripe Secret Key', regex: /\bsk_(live|test)_[0-9a-zA-Z]{24,}\b/g },
+  { name: 'Supabase Secret Key', regex: /\bsb_secret_[A-Za-z0-9_-]{16,}\b/g },
+  { name: 'Resend API Key', regex: /\bre_[A-Za-z0-9_]{20,}\b/g },
   { name: 'Hardcoded Supabase Service Role JWT', regex: /SUPABASE_SERVICE_ROLE_KEY\s*=\s*['"]?eyJ[A-Za-z0-9_-]{20,}/g },
 ];
 

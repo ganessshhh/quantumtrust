@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { normalizeDomainInput } from '@quantumtrust/pqc-scanner';
 import { LeadRequestSchema } from '@/lib/lead-schema';
+import { sendLeadAlertEmail } from '@/lib/notify';
 import { extractClientKey, leadRateLimiter } from '@/lib/rate-limit';
 import { saveAuditLead } from '@/lib/store';
 
@@ -100,6 +101,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       notes: parsed.data.notes || undefined,
       scanId: parsed.data.scanId,
     });
+
+    const origin = new URL(request.url).origin;
+    await sendLeadAlertEmail(saved, origin);
 
     return NextResponse.json(
       { ok: true, id: saved.id },
