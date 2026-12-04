@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { LeadRequestSchema } from '../src/lib/lead-schema.ts';
+import { buildFounderAlertEmail, escapeHtml } from '../src/lib/notify.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import { isValidReportId } from '../src/lib/store.ts';
 import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
@@ -103,5 +104,26 @@ describe('Web App Security Controls', () => {
       }).success,
       false
     );
+  });
+
+  it('escapes HTML injection payloads in founder alert emails', () => {
+    const email = buildFounderAlertEmail(
+      {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        email: 'lead@example.com',
+        companyName: '<img src=x onerror=alert(1)>',
+        domain: 'example.com',
+        targetFramework: 'NIST IR 8547',
+        notes: '<a href="https://evil.test">click</a>',
+        scanId: '550e8400-e29b-41d4-a716-446655440000',
+        createdAt: '2026-12-04T00:00:00Z',
+      },
+      'https://quantumtrust.vercel.app'
+    );
+
+    assert.equal(escapeHtml('<script>').includes('<script>'), false);
+    assert.equal(email.html.includes('<img '), false);
+    assert.equal(email.html.includes('&lt;img '), true);
+    assert.equal(email.html.includes('https://quantumtrust.vercel.app/report/550e8400-e29b-41d4-a716-446655440000'), true);
   });
 });
