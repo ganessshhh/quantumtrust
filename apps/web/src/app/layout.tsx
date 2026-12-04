@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'QuantumTrust — Post-Quantum Cryptography (PQC) Readiness & Breakage Scanner',
+  title: 'QuantumTrust — Post-Quantum TLS & Breakage Audit',
   description:
-    'Verify live hybrid ML-KEM (X25519MLKEM768) TLS 1.3 support, middlebox ClientHello fragmentation risks, ML-DSA JWT bloat, and NIST / EU NIS2 / India RBI Q-SAFE readiness.',
+    'Live OpenSSL 3.5+ verification for hybrid ML-KEM (X25519MLKEM768) TLS 1.3, ClientHello fragmentation, ML-DSA JWT sizing, and NIST / NIS2 / RBI Q-SAFE compliance.',
 };
 
 export default function RootLayout({
@@ -16,49 +15,43 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="qt-grid-bg min-h-screen bg-[#050811] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
-        <header className="sticky top-0 z-30 border-b border-slate-800/70 bg-[#050811]/80 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <body className="min-h-screen bg-white text-zinc-950 antialiased selection:bg-zinc-900 selection:text-white">
+        <header className="border-b border-zinc-200 bg-white">
+          <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
             <Link
               href="/"
-              className="flex items-center gap-2.5 text-slate-100 transition hover:opacity-90"
+              className="flex items-baseline gap-2.5 text-zinc-950 transition hover:opacity-75"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 ring-1 ring-emerald-400/40">
-                <ShieldCheck className="h-4.5 w-4.5 text-emerald-400" />
+              <span className="text-[15px] font-semibold tracking-tight">
+                QuantumTrust
               </span>
-              <div className="flex flex-col">
-                <span className="text-sm font-bold leading-none tracking-tight">
-                  Quantum<span className="text-emerald-400">Trust</span>
-                </span>
-                <span className="mt-0.5 font-mono text-[10px] text-slate-500">
-                  PQC Readiness Engine
-                </span>
-              </div>
+              <span className="hidden font-mono text-[11px] text-zinc-400 sm:inline">
+                / pqc-audit
+              </span>
             </Link>
 
-            <div className="flex items-center gap-3 text-xs text-slate-400">
-              <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3 py-1 font-mono text-[11px] text-emerald-300/90 sm:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            <div className="flex items-center gap-5 text-xs text-zinc-500">
+              <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
                 OpenSSL 3.5+ · X25519MLKEM768
               </span>
               <Link
                 href="/"
-                className="rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-white"
+                className="font-medium text-zinc-900 underline-offset-4 hover:underline"
               >
-                New Scan
+                New scan
               </Link>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">{children}</main>
+        <main className="mx-auto max-w-5xl px-6 py-12">{children}</main>
 
-        <footer className="mt-20 border-t border-slate-800/60 py-8 text-xs text-slate-500">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
+        <footer className="mt-24 border-t border-zinc-200 py-8 text-xs text-zinc-500">
+          <div className="mx-auto flex max-w-5xl flex-col justify-between gap-2 px-6 sm:flex-row">
             <p>
-              QuantumTrust · Live OpenSSL 3.5+ Probing · Zero Source Code Stored · SSRF-Hardened
+              QuantumTrust · Live TLS 1.3 probing · Zero source code stored · SSRF-protected
             </p>
-            <p className="font-mono text-[11px] text-slate-500">
+            <p className="font-mono text-[11px] text-zinc-400">
               NIST IR 8547 · EU NIS2 / DORA · India RBI Q-SAFE
             </p>
           </div>

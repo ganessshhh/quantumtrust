@@ -1,207 +1,171 @@
 import Link from 'next/link';
-import {
-  Activity,
-  ArrowUpRight,
-  Cpu,
-  FileCheck2,
-  LockKeyhole,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
 import type { PqcGrade } from '@quantumtrust/pqc-scanner';
 import { ScanForm } from '@/components/ScanForm';
 import { getRecentScans } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-const PILLARS = [
+const METHODOLOGY = [
   {
-    icon: LockKeyhole,
-    points: '45 pts',
-    title: 'Hybrid ML-KEM TLS 1.3',
-    description:
-      'Forces real OpenSSL 3.5+ X25519MLKEM768 handshakes alongside a classical X25519 baseline to verify active Harvest-Now-Decrypt-Later protection.',
+    index: '01',
+    weight: '45 pts',
+    title: 'Hybrid ML-KEM transport',
+    body: 'Executes live OpenSSL 3.5+ TLS 1.3 handshakes forcing X25519MLKEM768 alongside a classical X25519 baseline.',
   },
   {
-    icon: ShieldAlert,
-    points: '15 pts',
-    title: 'Middlebox Breakage Risk',
-    description:
-      'Catches legacy firewalls, WAFs, and load balancers that silently reset or time out on ~1.2 KB multi-packet post-quantum ClientHello messages.',
+    index: '02',
+    weight: '20 pts',
+    title: 'Certificate chain budget',
+    body: 'Inspects leaf and intermediate key algorithms, expiry windows, and total DER size against 15 KB PQC handshake limits.',
   },
   {
-    icon: Cpu,
-    points: '20 pts',
-    title: 'ML-DSA JWT Bloat Model',
-    description:
-      'Probes public OIDC/JWKS keys and models ML-DSA-65 token growth (~4.8 KB) against RFC 6265 4 KB browser cookies and 8 KB Nginx/ALB headers.',
+    index: '03',
+    weight: '20 pts',
+    title: 'Edge, HSTS & JWT bloat',
+    body: 'Identifies CDN edge termination, probes public OIDC/JWKS keys, and models ML-DSA-65 JWT growth against 4 KB cookie and 8 KB header walls.',
   },
   {
-    icon: FileCheck2,
-    points: '20 pts',
-    title: 'Cert Chain & Compliance',
-    description:
-      'Audits full DER chain size against 15 KB PQC limits and maps posture to NIST IR 8547, EU NIS2/DORA, and India RBI Q-SAFE / CERT-In.',
+    index: '04',
+    weight: '15 pts',
+    title: 'Fragmentation resilience',
+    body: 'Measures latency delta and flags middleboxes or firewalls that drop ~1.2 KB multi-packet post-quantum ClientHello handshakes.',
   },
 ];
 
-function gradePillClasses(grade: PqcGrade): string {
+function gradeTextColor(grade: PqcGrade): string {
   switch (grade) {
     case 'A+':
     case 'A':
-      return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
+      return 'text-emerald-700';
     case 'B':
-      return 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300';
+      return 'text-sky-700';
     case 'C':
-      return 'border-amber-500/40 bg-amber-500/15 text-amber-300';
-    case 'D':
-      return 'border-orange-500/40 bg-orange-500/15 text-orange-300';
+      return 'text-amber-700';
     default:
-      return 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+      return 'text-red-700';
   }
 }
 
 export default async function HomePage() {
-  const recentScans = await getRecentScans(6);
+  const recentScans = await getRecentScans(8);
 
   return (
     <div className="space-y-16">
-      {/* Hero */}
-      <section className="flex flex-col items-center pt-4 text-center">
-        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-300">
-          <Activity className="h-3.5 w-3.5" />
-          Live OpenSSL 3.5+ Hybrid PQC Verification
-        </div>
-
-        <h1 className="max-w-3xl text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
-          Pass Enterprise Post-Quantum Security Reviews{' '}
-          <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">
-            in minutes, not months.
-          </span>
-        </h1>
-
-        <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">
-          Run a real-time TLS 1.3 <code className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-sm text-emerald-300">X25519MLKEM768</code>{' '}
-          handshake against any public endpoint. Uncover edge vs. origin blind spots, middlebox
-          fragmentation drops, and ML-DSA JWT token bloat.
+      {/* Editorial Hero — no boxes, left-aligned, direct */}
+      <section className="max-w-3xl space-y-6 pt-2">
+        <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+          Post-Quantum Cryptography Endpoint Audit
         </p>
 
-        <div className="mt-9 flex w-full justify-center">
-          <ScanForm />
-        </div>
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-5xl sm:leading-[1.08]">
+          Verify live post-quantum TLS and breakage risks in seconds.
+        </h1>
 
-        <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500/80" />
-            Zero source code uploaded
-          </span>
-          <span>•</span>
-          <span>Pinned-IP SSRF &amp; DNS-rebinding protection</span>
-          <span>•</span>
-          <span>Shareable permalink + SVG badge</span>
+        <p className="max-w-2xl text-base leading-relaxed text-zinc-600">
+          Enter any public hostname to run a real OpenSSL 3.5+{' '}
+          <code className="font-mono text-sm text-zinc-900">X25519MLKEM768</code> probe,
+          check middlebox ClientHello tolerance, model ML-DSA-65 JWT bloat, and map gaps to
+          NIST IR 8547, EU NIS2/DORA, and India RBI Q-SAFE.
+        </p>
+
+        <div className="pt-2">
+          <ScanForm />
         </div>
       </section>
 
-      {/* Recent Scans Comparison Strip */}
+      {/* Recent Scans — Flat Hairline Table */}
       {recentScans.length > 0 ? (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                Recent Live Scans
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Click any report to inspect its 4-pillar score breakdown and raw OpenSSL probe data.
-              </p>
-            </div>
-            <span className="font-mono text-xs text-slate-500">
-              {recentScans.length} saved locally
+        <section className="border-t border-zinc-200 pt-10">
+          <div className="mb-5 flex items-baseline justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+              Recent scans
+            </h2>
+            <span className="font-mono text-xs text-zinc-400">
+              {recentScans.length} stored locally
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {recentScans.map((scan) => (
-              <Link
-                key={scan.id}
-                href={`/report/${scan.id}`}
-                className="group rounded-2xl border border-slate-800/90 bg-slate-900/65 p-4 transition hover:border-emerald-500/40 hover:bg-slate-900"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-mono text-sm font-semibold text-white group-hover:text-emerald-300">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                  <th className="py-2.5 pr-4 font-medium">Domain</th>
+                  <th className="py-2.5 pr-4 font-medium">Score</th>
+                  <th className="py-2.5 pr-4 font-medium">Negotiated Group</th>
+                  <th className="py-2.5 pr-4 font-medium">Edge / Origin</th>
+                  <th className="py-2.5 pr-4 font-medium">Cert Chain</th>
+                  <th className="py-2.5 text-right font-medium">Latency</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-200/80">
+                {recentScans.map((scan) => (
+                  <tr
+                    key={scan.id}
+                    className="group transition hover:bg-zinc-50"
+                  >
+                    <td className="py-3 pr-4">
+                      <Link
+                        href={`/report/${scan.id}`}
+                        className="font-mono text-sm font-medium text-zinc-950 underline-offset-4 group-hover:underline"
+                      >
                         {scan.domain}
+                      </Link>
+                      <div className="font-mono text-[11px] text-zinc-400">
+                        {scan.tls.resolvedIp ?? 'Unresolved'}
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4 font-mono tabular-nums">
+                      <span className={`font-semibold ${gradeTextColor(scan.grade)}`}>
+                        {scan.grade}
                       </span>
-                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-600 transition group-hover:text-emerald-400" />
-                    </div>
-                    <p className="mt-1 truncate font-mono text-[11px] text-slate-500">
-                      {scan.tls.resolvedIp ?? 'N/A'} ·{' '}
+                      <span className="ml-1.5 text-xs text-zinc-500">
+                        {scan.score}/100
+                      </span>
+                    </td>
+                    <td className="py-3 pr-4 font-mono text-xs text-zinc-800">
+                      {scan.tls.negotiatedGroup ?? '—'}
+                    </td>
+                    <td className="py-3 pr-4 text-xs text-zinc-600">
                       {scan.authEdge.edgeProvider ?? 'Direct origin'}
-                    </p>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-lg border px-2.5 py-1 font-mono text-xs font-bold ${gradePillClasses(scan.grade)}`}
-                  >
-                    {scan.grade} · {scan.score}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3 font-mono text-[11px]">
-                  <span
-                    className={
-                      scan.tls.supportsHybridMlKem ? 'text-emerald-400' : 'text-amber-400'
-                    }
-                  >
-                    {scan.tls.negotiatedGroup ?? 'No TLS group'}
-                  </span>
-                  <span className="text-slate-700">|</span>
-                  <span className="text-slate-400">
-                    {scan.tls.totalCertChainBytes.toLocaleString()} B cert
-                  </span>
-                  <span className="text-slate-700">|</span>
-                  <span className={scan.authEdge.hstsEnabled ? 'text-slate-400' : 'text-amber-300/90'}>
-                    {scan.authEdge.hstsEnabled ? 'HSTS' : 'No HSTS'}
-                  </span>
-                </div>
-              </Link>
-            ))}
+                    </td>
+                    <td className="py-3 pr-4 font-mono text-xs text-zinc-600 tabular-nums">
+                      {scan.tls.totalCertChainBytes.toLocaleString()} B
+                    </td>
+                    <td className="py-3 text-right font-mono text-xs text-zinc-500 tabular-nums">
+                      {scan.tls.hybridHandshakeMs !== undefined
+                        ? `${scan.tls.hybridHandshakeMs} ms`
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       ) : null}
 
-      {/* 4-Pillar Scoring Architecture */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-            Transparent 100-Point Scoring Model
+      {/* Methodology — Flat Typographic Grid with Hairlines */}
+      <section className="border-t border-zinc-200 pt-10">
+        <div className="mb-8 flex items-baseline justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+            How the 100-point audit works
           </h2>
-          <span className="font-mono text-xs text-slate-500">4 Deterministic Pillars</span>
+          <span className="font-mono text-xs text-zinc-400">
+            Zero source code uploaded · Pinned-IP SSRF guard
+          </span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PILLARS.map((pillar) => {
-            const Icon = pillar.icon;
-            return (
-              <div
-                key={pillar.title}
-                className="rounded-2xl border border-slate-800/80 bg-slate-900/55 p-5 transition hover:border-slate-700"
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/25">
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                  <span className="rounded-md bg-slate-800/90 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-300">
-                    {pillar.points}
-                  </span>
-                </div>
-                <h3 className="text-sm font-semibold text-slate-100">{pillar.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                  {pillar.description}
-                </p>
+        <div className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+          {METHODOLOGY.map((item) => (
+            <div key={item.index} className="space-y-2 border-t border-zinc-200 pt-4">
+              <div className="flex items-baseline justify-between font-mono text-xs">
+                <span className="text-zinc-400">{item.index}</span>
+                <span className="text-zinc-900">{item.weight}</span>
               </div>
-            );
-          })}
+              <h3 className="text-sm font-semibold text-zinc-950">{item.title}</h3>
+              <p className="text-xs leading-relaxed text-zinc-600">{item.body}</p>
+            </div>
+          ))}
         </div>
       </section>
     </div>

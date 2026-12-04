@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Code2, Link2 } from 'lucide-react';
 
 interface ReportActionsProps {
   domain: string;
@@ -28,41 +27,21 @@ export function ReportActions({ domain, reportId }: ReportActionsProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className="flex items-center gap-4 text-xs">
       <button
         type="button"
         onClick={() => void copyPermalink()}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-white"
+        className="font-medium text-zinc-600 underline-offset-4 transition hover:text-zinc-950 hover:underline"
       >
-        {copiedLink ? (
-          <>
-            <Check className="h-3.5 w-3.5 text-emerald-400" />
-            Copied Link
-          </>
-        ) : (
-          <>
-            <Link2 className="h-3.5 w-3.5" />
-            Copy Report Link
-          </>
-        )}
+        {copiedLink ? 'Link copied' : 'Copy link'}
       </button>
-
+      <span className="text-zinc-300">/</span>
       <button
         type="button"
         onClick={() => void copyBadgeMarkdown()}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-white"
+        className="font-medium text-zinc-600 underline-offset-4 transition hover:text-zinc-950 hover:underline"
       >
-        {copiedBadge ? (
-          <>
-            <Check className="h-3.5 w-3.5 text-emerald-400" />
-            Copied Badge Markdown
-          </>
-        ) : (
-          <>
-            <Code2 className="h-3.5 w-3.5" />
-            Copy SVG Badge
-          </>
-        )}
+        {copiedBadge ? 'Badge markdown copied' : 'Copy SVG badge'}
       </button>
     </div>
   );
