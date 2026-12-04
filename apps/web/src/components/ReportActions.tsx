@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Check, Code2, Link2 } from 'lucide-react';
 
 interface ReportActionsProps {
   domain: string;
@@ -27,21 +28,41 @@ export function ReportActions({ domain, reportId }: ReportActionsProps) {
   }
 
   return (
-    <div className="flex items-center gap-4 text-xs">
+    <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => void copyPermalink()}
-        className="font-medium text-zinc-600 underline-offset-4 transition hover:text-zinc-950 hover:underline"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
       >
-        {copiedLink ? 'Link copied' : 'Copy link'}
+        {copiedLink ? (
+          <>
+            <Check className="h-3.5 w-3.5 text-emerald-600" />
+            Copied
+          </>
+        ) : (
+          <>
+            <Link2 className="h-3.5 w-3.5 text-slate-400" />
+            Copy link
+          </>
+        )}
       </button>
-      <span className="text-zinc-300">/</span>
+
       <button
         type="button"
         onClick={() => void copyBadgeMarkdown()}
-        className="font-medium text-zinc-600 underline-offset-4 transition hover:text-zinc-950 hover:underline"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
       >
-        {copiedBadge ? 'Badge markdown copied' : 'Copy SVG badge'}
+        {copiedBadge ? (
+          <>
+            <Check className="h-3.5 w-3.5 text-emerald-600" />
+            Copied
+          </>
+        ) : (
+          <>
+            <Code2 className="h-3.5 w-3.5 text-slate-400" />
+            SVG badge
+          </>
+        )}
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ShieldCheck } from 'lucide-react';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -15,28 +16,28 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-white text-zinc-950 antialiased selection:bg-zinc-900 selection:text-white">
-        <header className="border-b border-zinc-200 bg-white">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+        <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
             <Link
               href="/"
-              className="flex items-baseline gap-2.5 text-zinc-950 transition hover:opacity-75"
+              className="flex items-center gap-2.5 text-slate-900 transition hover:opacity-85"
             >
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white shadow-xs">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
               <span className="text-[15px] font-semibold tracking-tight">
                 QuantumTrust
               </span>
-              <span className="hidden font-mono text-[11px] text-zinc-400 sm:inline">
-                / pqc-audit
-              </span>
             </Link>
 
-            <div className="flex items-center gap-5 text-xs text-zinc-500">
-              <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
+            <div className="flex items-center gap-3 text-xs">
+              <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] text-slate-600 sm:inline-block">
                 OpenSSL 3.5+ · X25519MLKEM768
               </span>
               <Link
                 href="/"
-                className="font-medium text-zinc-900 underline-offset-4 hover:underline"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
               >
                 New scan
               </Link>
@@ -44,14 +45,14 @@ export default function RootLayout({
           </div>
         </header>
 
-        <main className="mx-auto max-w-5xl px-6 py-12">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">{children}</main>
 
-        <footer className="mt-24 border-t border-zinc-200 py-8 text-xs text-zinc-500">
-          <div className="mx-auto flex max-w-5xl flex-col justify-between gap-2 px-6 sm:flex-row">
+        <footer className="mt-20 border-t border-slate-200 bg-white py-8 text-xs text-slate-500">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
             <p>
               QuantumTrust · Live TLS 1.3 probing · Zero source code stored · SSRF-protected
             </p>
-            <p className="font-mono text-[11px] text-zinc-400">
+            <p className="font-mono text-[11px] text-slate-400">
               NIST IR 8547 · EU NIS2 / DORA · India RBI Q-SAFE
             </p>
           </div>
