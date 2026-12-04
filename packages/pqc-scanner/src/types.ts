@@ -1,6 +1,19 @@
 export type PqcGrade = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F';
 export type RiskLevel = 'low' | 'medium' | 'high' | 'unknown';
 
+export interface ValidatedTarget {
+  domain: string;
+  port: number;
+  resolvedIp: string;
+  ipFamily: 4 | 6;
+  allResolvedIps: string[];
+}
+
+export interface ScanOptions {
+  port?: number;
+  timeoutMs?: number;
+}
+
 export interface CertSummary {
   subject: string;
   issuer: string;

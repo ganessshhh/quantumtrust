@@ -11,9 +11,22 @@
     "node": ">=24.7.0"
   },
   "scripts": {
-    "dev": "npm --workspace=apps/web run dev",
-    "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "dev": "npm --workspace=packages/pqc-scanner run build && npm --workspace=apps/web run dev",
+    "build": "npm --workspace=packages/pqc-scanner run build && npm --workspace=apps/web run build",
+    "test": "npm --workspace=packages/pqc-scanner run test && npm --workspace=apps/web run test",
+    "typecheck": "npm --workspace=packages/pqc-scanner run build && npm --workspace=packages/pqc-scanner run typecheck && npm --workspace=apps/web run typecheck",
+    "lint": "eslint . --max-warnings=0",
+    "security:check": "node scripts/security-check.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "check": "npm run security:check && npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.25.1",
+    "eslint-plugin-security": "^3.0.1",
+    "globals": "^16.0.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.1"
   }
 }
