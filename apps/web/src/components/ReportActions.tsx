@@ -32,16 +32,16 @@ export function ReportActions({ domain, reportId }: ReportActionsProps) {
       <button
         type="button"
         onClick={() => void copyPermalink()}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"
       >
         {copiedLink ? (
           <>
-            <Check className="h-3.5 w-3.5 text-emerald-600" />
+            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             Copied
           </>
         ) : (
           <>
-            <Link2 className="h-3.5 w-3.5 text-slate-400" />
+            <Link2 className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
             Copy link
           </>
         )}
@@ -50,16 +50,16 @@ export function ReportActions({ domain, reportId }: ReportActionsProps) {
       <button
         type="button"
         onClick={() => void copyBadgeMarkdown()}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"
       >
         {copiedBadge ? (
           <>
-            <Check className="h-3.5 w-3.5 text-emerald-600" />
+            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             Copied
           </>
         ) : (
           <>
-            <Code2 className="h-3.5 w-3.5 text-slate-400" />
+            <Code2 className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
             SVG badge
           </>
         )}
