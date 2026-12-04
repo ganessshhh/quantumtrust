@@ -17,10 +17,23 @@ QuantumTrust helps B2B SaaS and fintech teams (15–300 employees) verify live P
 * **Node.js 24 LTS** (bundles OpenSSL 3.5+ with native `X25519MLKEM768` support)
 * **Docker** (optional, for running the isolated production prober container)
 
+## Quickstart
+```bash
+npm install
+npm run hooks:install   # enables local pre-commit secret + lint + typecheck hook
+npm run check           # runs security:check, lint, typecheck, tests, and build
+npm run dev             # starts QuantumTrust on http://localhost:3000
+```
+
+## Security & CI/CD Guardrails
+* Automated GitHub Actions workflow (`.github/workflows/ci.yml`) gates PRs and pushes to `main` on OpenSSL 3.5+ verification, static secret/unsafe-sink scanning, `npm audit --audit-level=high`, ESLint + `eslint-plugin-security` (`--max-warnings=0`), strict TypeScript checks, SSRF/security tests, and a full production build.
+* See `SECURITY.md` for full SSRF, DNS-rebinding, rate-limiting, and HTTP security header details.
+
 ## Current Status
 * [x] Research & market positioning finalized
 * [x] Workspace created & system architecture locked (`docs/ARCHITECTURE.md`)
-* [ ] Sprint 1: Build `packages/pqc-scanner` + `apps/web` (Free Instant PQC Endpoint Checker)
+* [x] CI/CD security pipeline & pre-commit guardrails configured (`.github/workflows/ci.yml`)
+* [x] Sprint 1: Build `packages/pqc-scanner` + `apps/web` (Free Instant PQC Endpoint Checker)
 * [ ] Sprint 2: Connect Supabase + deploy live (`apps/web` + `apps/prober`)
 * [ ] Sprint 3: Validation sprint & first paying RFP/CBOM pilots
 * [ ] Sprint 4: Full SaaS dashboard, GitHub Action (`packages/cli`), and Hosted Trust Pages

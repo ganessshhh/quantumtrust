@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
+import { isValidReportId } from '../src/lib/store.ts';
+import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
+
+describe('Web App Security Controls', () => {
+  it('enforces per-IP rate limiting and resets after window expires', () => {
+    const limiter = new FixedWindowRateLimiter(3, 10_000);
+    const t0 = 1_000_000;
+
+    assert.equal(limiter.check('1.2.3.4', t0).allowed, true);
+    assert.equal(limiter.check('1.2.3.4', t0 + 100).allowed, true);
+    assert.equal(limiter.check('1.2.3.4', t0 + 200).allowed, true);
+
+    const blocked = limiter.check('1.2.3.4', t0 + 300);
+    assert.equal(blocked.allowed, false);
+    assert.equal(blocked.remaining, 0);
+    assert.ok(blocked.retryAfterSeconds >= 1);
+
+    // Different IP is unaffected
+    assert.equal(limiter.check('5.6.7.8', t0 + 300).allowed, true);
+
+    // Original IP resets after window
+    assert.equal(limiter.check('1.2.3.4', t0 + 10_001).allowed, true);
+  });
+
+  it('strictly validates UUID v4 report IDs and rejects path traversal payloads', () => {
+    assert.equal(isValidReportId('550e8400-e29b-41d4-a716-446655440000'), true);
+
+    const maliciousIds = [
+      '../package.json',
+      '..\\..\\windows\\system32',
+      '550e8400-e29b-41d4-a716-446655440000/../../etc/passwd',
+      'not-a-uuid',
+      '',
+      '550e8400-e29b-11d4-a716-446655440000', // UUID v1, not v4
+    ];
+    for (const id of maliciousIds) {
+      assert.equal(isValidReportId(id), false, `Expected "${id}" to be rejected`);
+    }
+  });
+
+  it('escapes XML/HTML characters in SVG badges to prevent reflected XSS', () => {
+    const payload = '<script>alert("xss")</script>&\'';
+    const escaped = escapeXml(payload);
+    assert.equal(escaped.includes('<script>'), false);
+    assert.equal(escaped.includes('&lt;script&gt;'), true);
+
+    const svg = renderPqcBadgeSvg(payload, 'A+ (98/100)', 'A+');
+    assert.equal(svg.includes('<script>'), false);
+    assert.equal(svg.startsWith('<svg '), true);
+  });
+});
