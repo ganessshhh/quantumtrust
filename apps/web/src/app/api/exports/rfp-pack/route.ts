@@ -1,0 +1,121 @@
+import { NextResponse } from 'next/server';
+import {
+  buildCycloneDxFromScans,
+  buildExecutiveSummaryMarkdown,
+  buildRfpQuestionnaireCsv,
+} from '@/lib/exports';
+import { getPublicTrustPageData } from '@/lib/org-store';
+import { getScanReport, isValidReportId } from '@/lib/store';
+import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const SLUG_REGEX = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
+
+function safeFilenameBase(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64) || 'quantumtrust';
+}
+
+export async function GET(request: Request): Promise<NextResponse> {
+  const url = new URL(request.url);
+  const scanId = url.searchParams.get('scanId')?.trim();
+  const trustSlug = url.searchParams.get('trustSlug')?.trim().toLowerCase();
+  const format = (url.searchParams.get('format') ?? 'cbom').trim().toLowerCase();
+
+  if (format !== 'cbom' && format !== 'csv' && format !== 'md') {
+    return NextResponse.json(
+      { error: 'Supported formats: cbom, csv, md.', code: 'INVALID_FORMAT' },
+      { status: 400 }
+    );
+  }
+
+  let subjectName = '';
+  let reports: PqcScanReport[] = [];
+
+  if (scanId) {
+    if (!isValidReportId(scanId)) {
+      return NextResponse.json(
+        { error: 'Invalid scanId format.', code: 'INVALID_ID' },
+        { status: 400 }
+      );
+    }
+    const report = await getScanReport(scanId);
+    if (!report) {
+      return NextResponse.json(
+        { error: 'Scan report not found.', code: 'NOT_FOUND' },
+        { status: 404 }
+      );
+    }
+    subjectName = report.domain;
+    reports = [report];
+  } else if (trustSlug) {
+    if (!SLUG_REGEX.test(trustSlug)) {
+      return NextResponse.json(
+        { error: 'Invalid trust page slug.', code: 'INVALID_SLUG' },
+        { status: 400 }
+      );
+    }
+    const trustData = await getPublicTrustPageData(trustSlug);
+    if (!trustData) {
+      return NextResponse.json(
+        { error: 'Public trust page not found.', code: 'NOT_FOUND' },
+        { status: 404 }
+      );
+    }
+    subjectName = trustData.organization.name;
+    reports = trustData.domains
+      .map((d) => d.latestScan)
+      .filter((s): s is PqcScanReport => s !== null);
+  } else {
+    return NextResponse.json(
+      { error: 'Provide either scanId or trustSlug.', code: 'MISSING_PARAM' },
+      { status: 400 }
+    );
+  }
+
+  const baseName = safeFilenameBase(subjectName);
+  const appBaseUrl =
+    process.env['NEXT_PUBLIC_APP_URL']?.trim() || url.origin;
+
+  if (format === 'cbom') {
+    const cbom = buildCycloneDxFromScans(subjectName, reports);
+    return new NextResponse(`${JSON.stringify(cbom, null, 2)}\n`, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.cyclonedx+json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${baseName}-cbom-1.6.json"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  if (format === 'csv') {
+    const csv = buildRfpQuestionnaireCsv(subjectName, reports, appBaseUrl);
+    return new NextResponse(csv, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${baseName}-rfp-pqc-answers.csv"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const md = buildExecutiveSummaryMarkdown(subjectName, reports, appBaseUrl);
+  return new NextResponse(md, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/markdown; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${baseName}-pqc-executive-report.md"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    },
+  });
+}

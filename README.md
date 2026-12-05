@@ -36,4 +36,4 @@ npm run dev             # starts QuantumTrust on http://localhost:3000
 * [x] Sprint 1: Build `packages/pqc-scanner` + `apps/web` (Free Instant PQC Endpoint Checker)
 * [x] Sprint 2: Supabase persistence + `/api/leads` Audit Pack flow + Dockerized `apps/prober` + Vercel production deploy + Resend founder alerts
 * [x] Sprint 3: 205-domain empirical benchmark study (`/benchmark`, `docs/BENCHMARK_REPORT.md`) + Founding Pilot outreach & delivery kit (`docs/PILOT_PLAYBOOK.md`)
-* [ ] Sprint 4: Full SaaS dashboard, GitHub Action (`packages/cli`), and Hosted Trust Pages
+* [x] Sprint 4: Full SaaS platform — `packages/cli` CycloneDX 1.6 CBOM & PQC schema linter, Supabase Auth `/dashboard`, hosted `/trust/[slug]` Trust Pages, and 1-click RFP Pack exports (`/api/exports/rfp-pack`)
