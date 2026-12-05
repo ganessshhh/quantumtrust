@@ -161,7 +161,7 @@ export function PricingClient({
         description: orderData.planTitle ?? 'Pyss Plan Upgrade',
         order_id: orderData.orderId,
         prefill: orderData.prefill,
-        theme: { color: '#5b73e8' },
+        theme: { color: '#10b981' },
         modal: {
           ondismiss: () => setPayingPlan(null),
         },
@@ -271,25 +271,25 @@ export function PricingClient({
       {/* Header + Currency Switcher */}
       <section className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div className="space-y-2">
-          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5b73e8] dark:text-[#7c8df0]">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-emerald-600 dark:text-emerald-400">
             Compare Plans
           </div>
-          <h1 className="text-3xl font-bold tracking-[-0.03em] text-slate-950 dark:text-white sm:text-4xl">
+          <h1 className="text-3xl font-bold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-4xl">
             Start free. Upgrade when you monitor.
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Instant activation via UPI, Google Pay, Cards, or Net Banking.
           </p>
         </div>
 
-        <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-1 dark:border-[#1e2636] dark:bg-[#111622]">
+        <div className="inline-flex shrink-0 rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#121215]">
           <button
             type="button"
             onClick={() => setCurrency('INR')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
               currency === 'INR'
-                ? 'bg-[#5b73e8] text-white'
-                : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
+                ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950'
+                : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'
             }`}
           >
             INR (₹) · UPI / Cards
@@ -299,8 +299,8 @@ export function PricingClient({
             onClick={() => setCurrency('USD')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
               currency === 'USD'
-                ? 'bg-[#5b73e8] text-white'
-                : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
+                ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950'
+                : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'
             }`}
           >
             USD ($)
@@ -334,8 +334,8 @@ export function PricingClient({
               key={tier.id}
               className={`flex flex-col justify-between rounded-xl border p-6 ${
                 tier.highlighted
-                  ? 'border-[#5b73e8] bg-white dark:bg-[#111622]'
-                  : 'border-slate-200 bg-white dark:border-[#1e2636] dark:bg-[#111622]'
+                  ? 'border-emerald-500/80 bg-white dark:bg-[#121215]'
+                  : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#121215]'
               }`}
             >
               <div className="space-y-4">
@@ -348,7 +348,7 @@ export function PricingClient({
                       Current
                     </span>
                   ) : tier.highlighted ? (
-                    <span className="rounded border border-[#5b73e8]/40 bg-[#5b73e8]/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#5b73e8] dark:text-[#7c8df0]">
+                    <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">
                       Popular
                     </span>
                   ) : null}
@@ -397,8 +397,8 @@ export function PricingClient({
                     onClick={() => void startCheckout(tier.id)}
                     className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition disabled:opacity-60 ${
                       tier.highlighted
-                        ? 'bg-[#5b73e8] text-white hover:bg-[#4c64da]'
-                        : 'border border-slate-200 bg-white text-slate-900 hover:bg-slate-50 dark:border-[#1e2636] dark:bg-transparent dark:text-white dark:hover:bg-white/5'
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400'
+                        : 'border border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-transparent dark:text-white dark:hover:bg-white/5'
                     }`}
                   >
                     {isPayingThis ? (
@@ -427,15 +427,15 @@ export function PricingClient({
       </section>
 
       {/* One-Time 1-Week Audit Sprint Strip */}
-      <section className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white px-6 py-5 dark:border-[#1e2636] dark:bg-[#111622] sm:flex-row sm:items-center">
+      <section className="flex flex-col justify-between gap-4 rounded-xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-[#121215] sm:flex-row sm:items-center">
         <div className="space-y-1">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-[#5b73e8] dark:text-[#7c8df0]">
+          <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
             One-time sprint
           </div>
-          <h2 className="text-base font-bold text-slate-950 dark:text-white">
+          <h2 className="text-base font-bold text-zinc-950 dark:text-white">
             1-Week Audit Pack Sprint — {currency === 'USD' ? '$975' : '₹81,999'} flat
           </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Full fleet scan, CI CBOM setup, Executive PDF Certificate &amp; 30 days of Pro.
           </p>
         </div>
@@ -443,7 +443,7 @@ export function PricingClient({
           type="button"
           disabled={payingPlan !== null}
           onClick={() => void startCheckout('audit_sprint')}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#5b73e8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4c64da] disabled:opacity-60"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
         >
           {payingPlan === 'audit_sprint' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
