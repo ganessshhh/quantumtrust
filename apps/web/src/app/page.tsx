@@ -1,8 +1,20 @@
 import Link from 'next/link';
-import { ArrowUpRight, Cpu, FileCheck2, LockKeyhole, ShieldAlert } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Cpu,
+  FileCheck2,
+  LockKeyhole,
+  ShieldAlert,
+} from 'lucide-react';
 import type { PqcGrade } from '@quantumtrust/pqc-scanner';
+import rawBenchmark from '@/data/benchmark-2026.json';
 import { ScanForm } from '@/components/ScanForm';
+import type { BenchmarkDataset } from '@/lib/benchmark-types';
 import { getRecentScans } from '@/lib/store';
+
+const benchmark = rawBenchmark as unknown as BenchmarkDataset;
 
 export const dynamic = 'force-dynamic';
 
@@ -74,6 +86,43 @@ export default async function HomePage() {
         <div className="pt-2">
           <ScanForm />
         </div>
+      </section>
+
+      {/* 2026 Benchmark Study Callout Strip */}
+      <section className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-2xs dark:border-zinc-800 dark:bg-[#111114] sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
+            <BarChart3 className="h-4 w-4" />
+          </span>
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+              2026 PQC Readiness Benchmark ({benchmark.summary.totalDomains} SaaS, Fintech &amp; AI
+              domains)
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-zinc-400">
+              <strong className="text-slate-900 dark:text-zinc-200">
+                {benchmark.summary.mlkemAdoptionPct}%
+              </strong>{' '}
+              negotiate hybrid ML-KEM at the public edge — yet{' '}
+              <strong className="text-slate-900 dark:text-zinc-200">
+                {benchmark.summary.edgeDependentMlkemPct}%
+              </strong>{' '}
+              rely solely on a CDN, and{' '}
+              <strong className="text-slate-900 dark:text-zinc-200">
+                {benchmark.summary.classicalOnlyCount}
+              </strong>{' '}
+              remain classical-only.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/benchmark"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300"
+        >
+          Explore benchmark
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </section>
 
       {/* Recent Scans — Single Elevated Panel */}
