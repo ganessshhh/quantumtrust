@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { DashboardClient } from '@/components/DashboardClient';
 import { getDashboardWorkspace } from '@/lib/org-store';
+import { isRazorpayConfigured } from '@/lib/razorpay';
 import { getAuthenticatedUser } from '@/lib/supabase-ssr';
 
 export const dynamic = 'force-dynamic';
@@ -21,5 +22,11 @@ export default async function DashboardPage() {
     );
   }
 
-  return <DashboardClient initialData={workspace} userEmail={user.email} />;
+  return (
+    <DashboardClient
+      initialData={workspace}
+      userEmail={user.email}
+      razorpayEnabled={isRazorpayConfigured()}
+    />
+  );
 }
