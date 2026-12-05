@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Code2, Download, FileSpreadsheet, Link2 } from 'lucide-react';
+import { Check, Code2, Download, FileSpreadsheet, FileText, Link2 } from 'lucide-react';
 
 interface ReportActionsProps {
   domain: string;
@@ -81,6 +81,15 @@ export function ReportActions({ domain, reportId }: ReportActionsProps) {
       >
         <FileSpreadsheet className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
         RFP CSV
+      </a>
+
+      <a
+        href={`/api/exports/rfp-pack?scanId=${encodeURIComponent(reportId)}&format=pdf`}
+        download
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300"
+      >
+        <FileText className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
+        PDF Report
       </a>
     </div>
   );

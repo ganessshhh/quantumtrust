@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+import { getPlanEntitlements, type PlanEntitlements } from './plans.ts';
 import { getScanReport, isValidReportId } from './store.ts';
 import { getSupabaseAdmin } from './supabase.ts';
 
@@ -90,6 +91,7 @@ export interface TrustPageRecord {
 
 export interface DashboardWorkspaceData {
   organization: OrganizationRecord;
+  entitlements: PlanEntitlements;
   domains: OrgDomainRecord[];
   cbomSnapshots: CbomSnapshotRecord[];
   trustPage: TrustPageRecord;
@@ -437,6 +439,7 @@ export async function getDashboardWorkspace(
 
   return {
     organization,
+    entitlements: getPlanEntitlements(organization.plan, email),
     domains,
     cbomSnapshots,
     trustPage,

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ORG_SLUG_REGEX, getOrCreateOrganizationForUser } from '@/lib/org-store';
+import { getPlanEntitlements } from '@/lib/plans';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { getAuthenticatedUser } from '@/lib/supabase-ssr';
 
@@ -62,6 +63,18 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   const org = await getOrCreateOrganizationForUser(user.id, user.email);
   if (!org) {
     return NextResponse.json({ error: 'Workspace unavailable.' }, { status: 500 });
+  }
+
+  const entitlements = getPlanEntitlements(org.plan, user.email);
+  if (parsed.data.isPublic && !entitlements.allowPublicTrustPage) {
+    return NextResponse.json(
+      {
+        error: 'Publishing a live Hosted Trust Center requires the Pro plan. You can still customize and save your private draft.',
+        code: 'PLAN_REQUIRED',
+        requiredPlan: 'pro',
+      },
+      { status: 403 }
+    );
   }
 
   const { error: orgErr } = await admin

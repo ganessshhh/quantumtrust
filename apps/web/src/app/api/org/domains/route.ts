@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { TargetValidationError, normalizeDomainInput } from '@quantumtrust/pqc-scanner';
 import { getOrCreateOrganizationForUser } from '@/lib/org-store';
+import { getPlanEntitlements } from '@/lib/plans';
 import { executeScan } from '@/lib/prober-client';
 import { extractClientKey, scanRateLimiter } from '@/lib/rate-limit';
 import { isValidReportId, saveScanReport } from '@/lib/store';
@@ -64,6 +65,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Workspace unavailable.' }, { status: 500 });
   }
 
+  const entitlements = getPlanEntitlements(org.plan, user.email);
+
   let normalized: string;
   try {
     normalized = normalizeDomainInput(parsed.data.domain).domain;
@@ -72,6 +75,41 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
     return NextResponse.json({ error: 'Invalid domain.' }, { status: 400 });
+  }
+
+  // Enforce plan domain cap (allow re-adding/updating an already tracked domain)
+  const { data: existingDomains } = await admin
+    .from('org_domains')
+    .select('domain')
+    .eq('org_id', org.id);
+
+  const trackedSet = new Set(
+    (existingDomains ?? []).map((row) => String(row.domain ?? '').toLowerCase())
+  );
+  if (!trackedSet.has(normalized.toLowerCase()) && trackedSet.size >= entitlements.maxDomains) {
+    return NextResponse.json(
+      {
+        error: `Your ${entitlements.label} plan includes up to ${entitlements.maxDomains} monitored domains. Upgrade to Pro to monitor up to 25 domains.`,
+        code: 'PLAN_LIMIT_REACHED',
+        requiredPlan: 'pro',
+      },
+      { status: 403 }
+    );
+  }
+
+  const requestedFreq = parsed.data.monitorFrequency ?? (entitlements.allowScheduledMonitoring ? 'weekly' : 'manual');
+  if (
+    !entitlements.allowScheduledMonitoring &&
+    (requestedFreq === 'daily' || requestedFreq === 'weekly')
+  ) {
+    return NextResponse.json(
+      {
+        error: 'Automated daily and weekly monitoring requires the Pro plan. Select Manual or upgrade to Pro.',
+        code: 'PLAN_REQUIRED',
+        requiredPlan: 'pro',
+      },
+      { status: 403 }
+    );
   }
 
   try {
@@ -86,7 +124,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           org_id: org.id,
           domain: report.domain,
           last_scan_id: report.id,
-          monitor_frequency: parsed.data.monitorFrequency ?? 'weekly',
+          monitor_frequency: requestedFreq,
           last_checked_at: checkedAt,
         },
         { onConflict: 'org_id,domain' }
@@ -102,7 +140,7 @@ export async function POST(request: Request): Promise<NextResponse> {
             org_id: org.id,
             domain: report.domain,
             last_scan_id: report.id,
-            monitor_frequency: parsed.data.monitorFrequency ?? 'weekly',
+            monitor_frequency: requestedFreq,
           },
           { onConflict: 'org_id,domain' }
         )
@@ -180,6 +218,21 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   const org = await getOrCreateOrganizationForUser(user.id, user.email);
   if (!org) {
     return NextResponse.json({ error: 'Workspace unavailable.' }, { status: 500 });
+  }
+
+  const entitlements = getPlanEntitlements(org.plan, user.email);
+  if (
+    !entitlements.allowScheduledMonitoring &&
+    parsed.data.monitorFrequency !== 'manual'
+  ) {
+    return NextResponse.json(
+      {
+        error: 'Automated daily and weekly scheduling requires the Pro plan.',
+        code: 'PLAN_REQUIRED',
+        requiredPlan: 'pro',
+      },
+      { status: 403 }
+    );
   }
 
   const { error } = await admin
