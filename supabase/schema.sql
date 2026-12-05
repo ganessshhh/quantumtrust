@@ -70,9 +70,12 @@ create table if not exists public.org_domains (
   domain text not null,
   last_scan_id uuid references public.scans(id) on delete set null,
   monitor_frequency text not null default 'weekly', -- 'daily', 'weekly', 'manual'
+  last_checked_at timestamptz,
   created_at timestamptz not null default now(),
   unique (org_id, domain)
 );
+
+create index if not exists idx_org_domains_schedule on public.org_domains (monitor_frequency, last_checked_at);
 
 create table if not exists public.cbom_snapshots (
   id uuid primary key default gen_random_uuid(),
@@ -99,6 +102,36 @@ create table if not exists public.trust_pages (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.alert_settings (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null unique references public.organizations(id) on delete cascade,
+  email_enabled boolean not null default true,
+  alert_email text,
+  webhook_url text,
+  alert_on_mlkem_loss boolean not null default true,
+  alert_on_score_drop boolean not null default true,
+  min_score_drop integer not null default 5 check (min_score_drop >= 1 and min_score_drop <= 50),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.drift_events (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  domain text not null,
+  previous_scan_id uuid references public.scans(id) on delete set null,
+  current_scan_id uuid references public.scans(id) on delete set null,
+  severity text not null check (severity in ('critical', 'warning', 'info')),
+  event_type text not null,
+  summary text not null,
+  score_before integer,
+  score_after integer,
+  notified_email boolean not null default false,
+  notified_webhook boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_drift_events_org_created on public.drift_events (org_id, created_at desc);
+
 -- ============================================================================
 -- Row-Level Security (RLS) Policies (Least Privilege + Cached auth.uid())
 -- ============================================================================
@@ -109,6 +142,8 @@ alter table public.organizations enable row level security;
 alter table public.org_domains enable row level security;
 alter table public.cbom_snapshots enable row level security;
 alter table public.trust_pages enable row level security;
+alter table public.alert_settings enable row level security;
+alter table public.drift_events enable row level security;
 
 -- Public scan reports are readable by permalink ID; writes happen only server-side via service_role.
 -- rfp_leads has NO public policies: readable and writable ONLY server-side via service_role.
@@ -174,5 +209,31 @@ create policy "Owners manage own trust page"
     exists (
       select 1 from public.organizations o
       where o.id = trust_pages.org_id and o.owner_user_id = (select auth.uid())
+    )
+  );
+
+create policy "Owners manage own alert settings"
+  on public.alert_settings for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.organizations o
+      where o.id = alert_settings.org_id and o.owner_user_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.organizations o
+      where o.id = alert_settings.org_id and o.owner_user_id = (select auth.uid())
+    )
+  );
+
+create policy "Owners read own drift events"
+  on public.drift_events for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.organizations o
+      where o.id = drift_events.org_id and o.owner_user_id = (select auth.uid())
     )
   );

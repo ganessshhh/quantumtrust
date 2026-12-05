@@ -1,12 +1,60 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+import { buildDriftAlertEmail, validateWebhookUrlSyntax } from '../src/lib/alerts.ts';
+import {
+  detectScanDrift,
+  filterAlertableDrifts,
+  isDomainDueForMonitor,
+} from '../src/lib/drift.ts';
 import { buildCycloneDxFromScans, sanitizeCsvCell } from '../src/lib/exports.ts';
 import { LeadRequestSchema } from '../src/lib/lead-schema.ts';
+import { verifyCronAuthorization } from '../src/lib/monitor-runner.ts';
 import { buildFounderAlertEmail, escapeHtml } from '../src/lib/notify.ts';
 import { hashApiKey, verifyApiKeyHash } from '../src/lib/org-store.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import { isValidReportId } from '../src/lib/store.ts';
 import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
+
+function makeMockReport(overrides: {
+  id?: string;
+  score?: number;
+  grade?: PqcScanReport['grade'];
+  supportsHybridMlKem?: boolean;
+  totalCertChainBytes?: number;
+}): PqcScanReport {
+  return {
+    id: overrides.id ?? '550e8400-e29b-41d4-a716-446655440000',
+    domain: 'api.example.com',
+    port: 443,
+    scannedAt: '2026-12-05T06:00:00Z',
+    opensslVersion: '3.5.9',
+    score: overrides.score ?? 96,
+    grade: overrides.grade ?? 'A+',
+    tls: {
+      reachable: true,
+      supportsHybridMlKem: overrides.supportsHybridMlKem ?? true,
+      negotiatedGroup: overrides.supportsHybridMlKem === false ? 'X25519' : 'X25519MLKEM768',
+      fragmentationRisk: 'low',
+      fragmentationNote: 'OK',
+      certificateChain: [],
+      totalCertChainBytes: overrides.totalCertChainBytes ?? 4_200,
+    },
+    authEdge: {
+      edgeProvider: 'Cloudflare',
+      serverHeader: 'cloudflare',
+      hstsEnabled: true,
+      oidcDiscovered: false,
+      jwksAlgorithms: [],
+      hasQuantumVulnerableJwtKeys: false,
+      projectedMlDsa65JwtBytes: 0,
+      cookie4KbRisk: 'low',
+      header8KbRisk: 'low',
+    },
+    frameworks: [],
+    recommendations: [],
+  };
+}
 
 describe('Web App Security Controls', () => {
   it('enforces per-IP rate limiting and resets after window expires', () => {
@@ -145,5 +193,101 @@ describe('Web App Security Controls', () => {
     assert.equal(hash.length, 64);
     assert.equal(verifyApiKeyHash(sampleKey, hash), true);
     assert.equal(verifyApiKeyHash('qt_live_wrong_key', hash), false);
+  });
+
+  it('detects PQC regressions, cert bloat, and positive milestones accurately', () => {
+    const baseline = makeMockReport({
+      score: 96,
+      grade: 'A+',
+      supportsHybridMlKem: true,
+      totalCertChainBytes: 4_200,
+    });
+    const regressed = makeMockReport({
+      score: 62,
+      grade: 'C',
+      supportsHybridMlKem: false,
+      totalCertChainBytes: 15_400,
+    });
+
+    const drifts = detectScanDrift(baseline, regressed, { minScoreDrop: 5 });
+    const types = drifts.map((d) => d.eventType);
+    assert.equal(types.includes('mlkem_lost'), true);
+    assert.equal(types.includes('grade_drop'), true);
+    assert.equal(types.includes('cert_bloat'), true);
+
+    const filteredNoMlKem = filterAlertableDrifts(drifts, {
+      alertOnMlKemLoss: false,
+      alertOnScoreDrop: true,
+    });
+    assert.equal(
+      filteredNoMlKem.some((d) => d.eventType === 'mlkem_lost'),
+      false
+    );
+    assert.equal(
+      filteredNoMlKem.some((d) => d.eventType === 'grade_drop'),
+      true
+    );
+
+    const improved = detectScanDrift(regressed, baseline);
+    assert.equal(
+      improved.some((d) => d.eventType === 'mlkem_gained' && d.severity === 'info'),
+      true
+    );
+    assert.equal(
+      filterAlertableDrifts(improved, { alertOnMlKemLoss: true, alertOnScoreDrop: true }).length,
+      0
+    );
+  });
+
+  it('schedules daily, weekly, and manual domains deterministically', () => {
+    const now = Date.parse('2026-12-05T06:00:00Z');
+    assert.equal(isDomainDueForMonitor('manual', null, now), false);
+    assert.equal(isDomainDueForMonitor('daily', null, now), true);
+    assert.equal(isDomainDueForMonitor('daily', '2026-12-05T01:00:00Z', now), false);
+    assert.equal(isDomainDueForMonitor('daily', '2026-12-04T06:00:00Z', now), true);
+    assert.equal(isDomainDueForMonitor('weekly', '2026-12-02T06:00:00Z', now), false);
+    assert.equal(isDomainDueForMonitor('weekly', '2026-11-28T00:00:00Z', now), true);
+  });
+
+  it('rejects insecure or SSRF webhook URLs and escapes drift alert email HTML', () => {
+    assert.equal(
+      validateWebhookUrlSyntax('https://hooks.slack.com/services/T00/B00/XXXX').ok,
+      true
+    );
+    assert.equal(validateWebhookUrlSyntax('http://hooks.slack.com/services/T00').ok, false);
+    assert.equal(validateWebhookUrlSyntax('https://localhost/webhook').ok, false);
+    assert.equal(validateWebhookUrlSyntax('https://metadata.internal/latest').ok, false);
+    assert.equal(validateWebhookUrlSyntax('https://user:pass@hooks.slack.com/x').ok, false);
+    assert.equal(validateWebhookUrlSyntax('https://hooks.slack.com:8443/x').ok, false);
+
+    const email = buildDriftAlertEmail(
+      {
+        organizationName: '<script>alert(1)</script>',
+        domain: 'api.example.com',
+        currentScanId: '550e8400-e29b-41d4-a716-446655440000',
+        drifts: [
+          {
+            severity: 'critical',
+            eventType: 'mlkem_lost',
+            summary: '<img src=x onerror=alert(1)>',
+            scoreBefore: 96,
+            scoreAfter: 60,
+          },
+        ],
+      },
+      'https://quantumtrust.vercel.app'
+    );
+    assert.equal(email.html.includes('<script>'), false);
+    assert.equal(email.html.includes('<img '), false);
+    assert.equal(email.html.includes('&lt;img '), true);
+  });
+
+  it('verifies Vercel cron Authorization headers in constant time', () => {
+    const secret = 'cron_secret_test_value_1234567890';
+    assert.equal(verifyCronAuthorization(`Bearer ${secret}`, secret), true);
+    assert.equal(verifyCronAuthorization('Bearer wrong_secret', secret), false);
+    assert.equal(verifyCronAuthorization(secret, secret), false);
+    assert.equal(verifyCronAuthorization(null, secret), false);
+    assert.equal(verifyCronAuthorization(`Bearer ${secret}`, undefined), false);
   });
 });

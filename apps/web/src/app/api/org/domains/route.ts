@@ -24,6 +24,13 @@ const DeleteDomainSchema = z
   })
   .strict();
 
+const UpdateDomainSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    monitorFrequency: z.enum(['daily', 'weekly', 'manual']),
+  })
+  .strict();
+
 export async function POST(request: Request): Promise<NextResponse> {
   const user = await getAuthenticatedUser();
   if (!user || !user.email) {
@@ -71,7 +78,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     const { report, proberRegion } = await executeScan(normalized);
     await saveScanReport(report, proberRegion);
 
-    const { data, error } = await admin
+    const checkedAt = new Date().toISOString();
+    let upsertResult = await admin
       .from('org_domains')
       .upsert(
         {
@@ -79,17 +87,34 @@ export async function POST(request: Request): Promise<NextResponse> {
           domain: report.domain,
           last_scan_id: report.id,
           monitor_frequency: parsed.data.monitorFrequency ?? 'weekly',
+          last_checked_at: checkedAt,
         },
         { onConflict: 'org_id,domain' }
       )
       .select('id,domain,last_scan_id,monitor_frequency,created_at')
       .single();
 
-    if (error || !data) {
+    if (upsertResult.error) {
+      upsertResult = await admin
+        .from('org_domains')
+        .upsert(
+          {
+            org_id: org.id,
+            domain: report.domain,
+            last_scan_id: report.id,
+            monitor_frequency: parsed.data.monitorFrequency ?? 'weekly',
+          },
+          { onConflict: 'org_id,domain' }
+        )
+        .select('id,domain,last_scan_id,monitor_frequency,created_at')
+        .single();
+    }
+
+    if (upsertResult.error || !upsertResult.data) {
       return NextResponse.json({ error: 'Failed to save domain.' }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, domain: data, report }, { status: 201 });
+    return NextResponse.json({ ok: true, domain: upsertResult.data, report }, { status: 201 });
   } catch (err: unknown) {
     if (err instanceof TargetValidationError) {
       const status = err.code === 'SSRF_BLOCKED' || err.code === 'BLOCKED_HOST' ? 403 : 400;
@@ -133,4 +158,39 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   }
 
   return NextResponse.json({ ok: true });
+}
+
+export async function PATCH(request: Request): Promise<NextResponse> {
+  const user = await getAuthenticatedUser();
+  if (!user || !user.email) {
+    return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  }
+
+  const admin = getSupabaseAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: 'Database not configured.' }, { status: 503 });
+  }
+
+  const body: unknown = await request.json().catch(() => null);
+  const parsed = UpdateDomainSchema.safeParse(body);
+  if (!parsed.success || !isValidReportId(parsed.data.id)) {
+    return NextResponse.json({ error: 'Invalid schedule update payload.' }, { status: 400 });
+  }
+
+  const org = await getOrCreateOrganizationForUser(user.id, user.email);
+  if (!org) {
+    return NextResponse.json({ error: 'Workspace unavailable.' }, { status: 500 });
+  }
+
+  const { error } = await admin
+    .from('org_domains')
+    .update({ monitor_frequency: parsed.data.monitorFrequency })
+    .eq('id', parsed.data.id)
+    .eq('org_id', org.id);
+
+  if (error) {
+    return NextResponse.json({ error: 'Failed to update monitoring schedule.' }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, monitorFrequency: parsed.data.monitorFrequency });
 }

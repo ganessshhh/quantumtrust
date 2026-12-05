@@ -13,14 +13,50 @@ export interface OrganizationRecord {
   createdAt: string;
 }
 
+export interface DomainHistoryPoint {
+  scanId: string;
+  score: number;
+  grade: string;
+  supportsMlKem: boolean;
+  createdAt: string;
+}
+
 export interface OrgDomainRecord {
   id: string;
   orgId: string;
   domain: string;
   lastScanId: string | null;
   monitorFrequency: string;
+  lastCheckedAt: string | null;
   createdAt: string;
   latestScan: PqcScanReport | null;
+  scoreHistory: DomainHistoryPoint[];
+}
+
+export interface AlertSettingsRecord {
+  emailEnabled: boolean;
+  alertEmail: string | null;
+  webhookUrl: string | null;
+  alertOnMlKemLoss: boolean;
+  alertOnScoreDrop: boolean;
+  minScoreDrop: number;
+  updatedAt: string | null;
+}
+
+export interface DriftEventRecord {
+  id: string;
+  orgId: string;
+  domain: string;
+  previousScanId: string | null;
+  currentScanId: string | null;
+  severity: 'critical' | 'warning' | 'info';
+  eventType: string;
+  summary: string;
+  scoreBefore: number | null;
+  scoreAfter: number | null;
+  notifiedEmail: boolean;
+  notifiedWebhook: boolean;
+  createdAt: string;
 }
 
 export interface CbomSnapshotRecord {
@@ -57,6 +93,9 @@ export interface DashboardWorkspaceData {
   domains: OrgDomainRecord[];
   cbomSnapshots: CbomSnapshotRecord[];
   trustPage: TrustPageRecord;
+  alertSettings: AlertSettingsRecord;
+  driftEvents: DriftEventRecord[];
+  monitoringSchemaReady: boolean;
 }
 
 export interface PublicTrustPageData {
@@ -171,6 +210,82 @@ export async function getOrCreateOrganizationForUser(
   };
 }
 
+export function defaultAlertSettings(fallbackEmail: string | null): AlertSettingsRecord {
+  return {
+    emailEnabled: true,
+    alertEmail: fallbackEmail,
+    webhookUrl: null,
+    alertOnMlKemLoss: true,
+    alertOnScoreDrop: true,
+    minScoreDrop: 5,
+    updatedAt: null,
+  };
+}
+
+export async function getAlertSettingsForOrg(
+  orgId: string,
+  fallbackEmail: string | null = null
+): Promise<{ settings: AlertSettingsRecord; schemaReady: boolean }> {
+  const admin = getSupabaseAdmin();
+  if (!admin) {
+    return { settings: defaultAlertSettings(fallbackEmail), schemaReady: false };
+  }
+
+  const { data, error } = await admin
+    .from('alert_settings')
+    .select(
+      'email_enabled,alert_email,webhook_url,alert_on_mlkem_loss,alert_on_score_drop,min_score_drop,updated_at'
+    )
+    .eq('org_id', orgId)
+    .maybeSingle();
+
+  if (error) {
+    return { settings: defaultAlertSettings(fallbackEmail), schemaReady: false };
+  }
+
+  if (!data) {
+    return { settings: defaultAlertSettings(fallbackEmail), schemaReady: true };
+  }
+
+  return {
+    schemaReady: true,
+    settings: {
+      emailEnabled: Boolean(data.email_enabled),
+      alertEmail: (data.alert_email as string | null) ?? fallbackEmail,
+      webhookUrl: (data.webhook_url as string | null) ?? null,
+      alertOnMlKemLoss: Boolean(data.alert_on_mlkem_loss),
+      alertOnScoreDrop: Boolean(data.alert_on_score_drop),
+      minScoreDrop: Number(data.min_score_drop ?? 5),
+      updatedAt: (data.updated_at as string | null) ?? null,
+    },
+  };
+}
+
+async function fetchDomainScoreHistory(domain: string): Promise<DomainHistoryPoint[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+
+  const { data, error } = await admin
+    .from('scans')
+    .select('id,score,grade,supports_mlkem,created_at')
+    .eq('domain', domain)
+    .order('created_at', { ascending: false })
+    .limit(10);
+
+  if (error || !data) return [];
+
+  // Reverse into chronological order (oldest -> newest) for sparkline plotting
+  return data
+    .map((row) => ({
+      scanId: row.id as string,
+      score: Number(row.score ?? 0),
+      grade: row.grade as string,
+      supportsMlKem: Boolean(row.supports_mlkem),
+      createdAt: row.created_at as string,
+    }))
+    .reverse();
+}
+
 export async function getDashboardWorkspace(
   userId: string,
   email: string
@@ -181,12 +296,26 @@ export async function getDashboardWorkspace(
   const organization = await getOrCreateOrganizationForUser(userId, email);
   if (!organization) return null;
 
-  const [domainsRes, cbomsRes, trustRes] = await Promise.all([
-    admin
+  // Query org_domains with last_checked_at, gracefully falling back if Sprint 5 column isn't migrated yet
+  let rawDomains: Array<Record<string, unknown>> = [];
+  const domainsWithChecked = await admin
+    .from('org_domains')
+    .select('id,org_id,domain,last_scan_id,monitor_frequency,last_checked_at,created_at')
+    .eq('org_id', organization.id)
+    .order('created_at', { ascending: false });
+
+  if (!domainsWithChecked.error && domainsWithChecked.data) {
+    rawDomains = domainsWithChecked.data as Array<Record<string, unknown>>;
+  } else {
+    const domainsLegacy = await admin
       .from('org_domains')
       .select('id,org_id,domain,last_scan_id,monitor_frequency,created_at')
       .eq('org_id', organization.id)
-      .order('created_at', { ascending: false }),
+      .order('created_at', { ascending: false });
+    rawDomains = (domainsLegacy.data ?? []) as Array<Record<string, unknown>>;
+  }
+
+  const [cbomsRes, trustRes, alertResult, driftRes] = await Promise.all([
     admin
       .from('cbom_snapshots')
       .select(
@@ -200,24 +329,61 @@ export async function getDashboardWorkspace(
       .select('id,org_id,is_public,headline,contact_email,enabled_frameworks,updated_at')
       .eq('org_id', organization.id)
       .maybeSingle(),
+    getAlertSettingsForOrg(organization.id, email),
+    admin
+      .from('drift_events')
+      .select(
+        'id,org_id,domain,previous_scan_id,current_scan_id,severity,event_type,summary,score_before,score_after,notified_email,notified_webhook,created_at'
+      )
+      .eq('org_id', organization.id)
+      .order('created_at', { ascending: false })
+      .limit(25),
   ]);
 
-  const rawDomains = domainsRes.data ?? [];
   const domains: OrgDomainRecord[] = await Promise.all(
     rawDomains.map(async (row) => {
       const scanId = (row.last_scan_id as string | null) ?? null;
-      const latestScan = scanId && isValidReportId(scanId) ? await getScanReport(scanId) : null;
+      const domainName = row.domain as string;
+      const [latestScan, scoreHistory] = await Promise.all([
+        scanId && isValidReportId(scanId) ? getScanReport(scanId) : Promise.resolve(null),
+        fetchDomainScoreHistory(domainName),
+      ]);
       return {
         id: row.id as string,
         orgId: row.org_id as string,
-        domain: row.domain as string,
+        domain: domainName,
         lastScanId: scanId,
         monitorFrequency: row.monitor_frequency as string,
+        lastCheckedAt:
+          (row.last_checked_at as string | null) ?? latestScan?.scannedAt ?? null,
         createdAt: row.created_at as string,
         latestScan,
+        scoreHistory,
       };
     })
   );
+
+  const driftEvents: DriftEventRecord[] =
+    !driftRes.error && driftRes.data
+      ? driftRes.data.map((row) => ({
+          id: row.id as string,
+          orgId: row.org_id as string,
+          domain: row.domain as string,
+          previousScanId: (row.previous_scan_id as string | null) ?? null,
+          currentScanId: (row.current_scan_id as string | null) ?? null,
+          severity:
+            row.severity === 'critical' || row.severity === 'warning' ? row.severity : 'info',
+          eventType: row.event_type as string,
+          summary: row.summary as string,
+          scoreBefore: typeof row.score_before === 'number' ? row.score_before : null,
+          scoreAfter: typeof row.score_after === 'number' ? row.score_after : null,
+          notifiedEmail: Boolean(row.notified_email),
+          notifiedWebhook: Boolean(row.notified_webhook),
+          createdAt: row.created_at as string,
+        }))
+      : [];
+
+  const monitoringSchemaReady = alertResult.schemaReady && !driftRes.error;
 
   const cbomSnapshots: CbomSnapshotRecord[] = (cbomsRes.data ?? []).map((row) => ({
     id: row.id as string,
@@ -269,7 +435,15 @@ export async function getDashboardWorkspace(
         updatedAt: new Date().toISOString(),
       };
 
-  return { organization, domains, cbomSnapshots, trustPage };
+  return {
+    organization,
+    domains,
+    cbomSnapshots,
+    trustPage,
+    alertSettings: alertResult.settings,
+    driftEvents,
+    monitoringSchemaReady,
+  };
 }
 
 export async function rotateOrgApiKey(
@@ -377,8 +551,10 @@ export async function getPublicTrustPageData(
         domain: row.domain as string,
         lastScanId: scanId,
         monitorFrequency: row.monitor_frequency as string,
+        lastCheckedAt: latestScan?.scannedAt ?? null,
         createdAt: row.created_at as string,
         latestScan,
+        scoreHistory: [],
       };
     })
   );

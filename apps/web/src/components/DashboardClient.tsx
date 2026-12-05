@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowUpRight,
+  Bell,
   Check,
   Copy,
   Download,
@@ -19,14 +21,15 @@ import {
   Lock,
   Plus,
   RefreshCw,
+  Send,
   ShieldCheck,
   Terminal,
   Trash2,
 } from 'lucide-react';
 import type { PqcGrade, ScanRecommendation } from '@quantumtrust/pqc-scanner';
-import type { DashboardWorkspaceData } from '@/lib/org-store';
+import type { DashboardWorkspaceData, DomainHistoryPoint } from '@/lib/org-store';
 
-type DashboardTab = 'overview' | 'ci' | 'trust';
+type DashboardTab = 'overview' | 'alerts' | 'ci' | 'trust';
 
 const ALL_FRAMEWORKS = [
   'NIST IR 8547',
@@ -73,6 +76,64 @@ function scoreToGradeLabel(score: number): PqcGrade {
   return 'F';
 }
 
+function ScoreSparkline({ points }: { points: DomainHistoryPoint[] }) {
+  if (points.length < 2) {
+    return (
+      <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+        {points.length === 1 ? '1 scan' : '—'}
+      </span>
+    );
+  }
+
+  const width = 64;
+  const height = 20;
+  const padding = 2;
+  const coords = points.map((pt, idx) => {
+    const x = padding + (idx / (points.length - 1)) * (width - padding * 2);
+    const clamped = Math.max(0, Math.min(100, pt.score));
+    const y = height - padding - (clamped / 100) * (height - padding * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const first = points[0]?.score ?? 0;
+  const last = points[points.length - 1]?.score ?? 0;
+  const delta = last - first;
+  const stroke =
+    delta > 0 ? '#10b981' : delta < 0 ? '#f43f5e' : '#6366f1';
+
+  return (
+    <div className="inline-flex items-center gap-1.5">
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        className="overflow-visible"
+        aria-label={`Score history from ${first} to ${last}`}
+      >
+        <polyline
+          fill="none"
+          stroke={stroke}
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={coords.join(' ')}
+        />
+      </svg>
+      <span
+        className={`font-mono text-[10px] font-medium tabular-nums ${
+          delta > 0
+            ? 'text-emerald-600 dark:text-emerald-400'
+            : delta < 0
+              ? 'text-rose-600 dark:text-rose-400'
+              : 'text-slate-400 dark:text-zinc-500'
+        }`}
+      >
+        {delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : '0'}
+      </span>
+    </div>
+  );
+}
+
 export function DashboardClient({
   initialData,
   userEmail,
@@ -81,16 +142,38 @@ export function DashboardClient({
   userEmail: string;
 }) {
   const router = useRouter();
-  const { organization, domains, cbomSnapshots, trustPage } = initialData;
+  const {
+    organization,
+    domains,
+    cbomSnapshots,
+    trustPage,
+    alertSettings,
+    driftEvents,
+    monitoringSchemaReady,
+  } = initialData;
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
 
   // Domain controls
   const [newDomain, setNewDomain] = useState('');
+  const [newDomainFreq, setNewDomainFreq] = useState<'daily' | 'weekly' | 'manual'>('daily');
   const [addingDomain, setAddingDomain] = useState(false);
   const [rescanningId, setRescanningId] = useState<string | null>(null);
+  const [updatingFreqId, setUpdatingFreqId] = useState<string | null>(null);
   const [rescanAllProgress, setRescanAllProgress] = useState<string | null>(null);
   const [domainError, setDomainError] = useState<string | null>(null);
+
+  // Alert settings controls
+  const [emailEnabled, setEmailEnabled] = useState(alertSettings.emailEnabled);
+  const [alertEmail, setAlertEmail] = useState(alertSettings.alertEmail ?? userEmail);
+  const [webhookUrl, setWebhookUrl] = useState(alertSettings.webhookUrl ?? '');
+  const [alertOnMlKemLoss, setAlertOnMlKemLoss] = useState(alertSettings.alertOnMlKemLoss);
+  const [alertOnScoreDrop, setAlertOnScoreDrop] = useState(alertSettings.alertOnScoreDrop);
+  const [minScoreDrop, setMinScoreDrop] = useState(alertSettings.minScoreDrop);
+  const [savingAlerts, setSavingAlerts] = useState(false);
+  const [testingAlert, setTestingAlert] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [alertError, setAlertError] = useState<string | null>(null);
 
   // API Key & CI controls
   const [rotatingKey, setRotatingKey] = useState(false);
@@ -130,6 +213,17 @@ export function DashboardClient({
     scannedDomains.length > 0 ? Math.round((mlkemCount / scannedDomains.length) * 100) : 0;
 
   const latestCbom = cbomSnapshots[0] ?? null;
+  const scheduledCount = useMemo(
+    () =>
+      domains.filter(
+        (d) => d.monitorFrequency === 'daily' || d.monitorFrequency === 'weekly'
+      ).length,
+    [domains]
+  );
+  const regressionCount = useMemo(
+    () => driftEvents.filter((e) => e.severity !== 'info').length,
+    [driftEvents]
+  );
 
   // Deduplicated priority recommendations across all monitored domains
   const topActions = useMemo(() => {
@@ -164,7 +258,7 @@ export function DashboardClient({
       const res = await fetch('/api/org/domains', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domain: newDomain.trim() }),
+        body: JSON.stringify({ domain: newDomain.trim(), monitorFrequency: newDomainFreq }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -231,6 +325,89 @@ export function DashboardClient({
     router.refresh();
   }
 
+  async function handleFrequencyChange(id: string, monitorFrequency: 'daily' | 'weekly' | 'manual') {
+    setDomainError(null);
+    setUpdatingFreqId(id);
+    try {
+      const res = await fetch('/api/org/domains', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, monitorFrequency }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setDomainError(data?.error ?? 'Could not update monitoring schedule.');
+      }
+      router.refresh();
+    } finally {
+      setUpdatingFreqId(null);
+    }
+  }
+
+  async function handleSaveAlerts(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setAlertError(null);
+    setAlertMessage(null);
+    setSavingAlerts(true);
+    try {
+      const res = await fetch('/api/org/alerts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          emailEnabled,
+          alertEmail: alertEmail.trim(),
+          webhookUrl: webhookUrl.trim(),
+          alertOnMlKemLoss,
+          alertOnScoreDrop,
+          minScoreDrop: Number(minScoreDrop),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !data?.ok) {
+        setAlertError(data?.error ?? 'Failed to save alert settings.');
+        setSavingAlerts(false);
+        return;
+      }
+      setAlertMessage('Alert settings saved.');
+      setSavingAlerts(false);
+      router.refresh();
+    } catch {
+      setAlertError('Network error while saving alert settings.');
+      setSavingAlerts(false);
+    }
+  }
+
+  async function handleSendTestAlert() {
+    setAlertError(null);
+    setAlertMessage(null);
+    setTestingAlert(true);
+    try {
+      const res = await fetch('/api/org/alerts/test', { method: 'POST' });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        notifiedEmail?: boolean;
+        notifiedWebhook?: boolean;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setAlertError(data?.error ?? 'Test alert failed.');
+        setTestingAlert(false);
+        return;
+      }
+      const channels = [
+        data.notifiedEmail ? 'email' : null,
+        data.notifiedWebhook ? 'webhook' : null,
+      ]
+        .filter(Boolean)
+        .join(' & ');
+      setAlertMessage(`Test alert delivered via ${channels}.`);
+      setTestingAlert(false);
+    } catch {
+      setAlertError('Network error while sending test alert.');
+      setTestingAlert(false);
+    }
+  }
+
   async function handleRotateKey() {
     setRotatingKey(true);
     try {
@@ -292,6 +469,7 @@ export function DashboardClient({
 
   const tabs: Array<{ id: DashboardTab; label: string; count?: number }> = [
     { id: 'overview', label: 'Overview & Domains', count: domains.length },
+    { id: 'alerts', label: 'Monitoring & Alerts', count: driftEvents.length },
     { id: 'ci', label: 'CI/CD & CBOM', count: cbomSnapshots.length },
     { id: 'trust', label: 'Trust Page & Exports' },
   ];
@@ -396,14 +574,16 @@ export function DashboardClient({
           </div>
 
           <div className="space-y-1 p-5">
-            <div className="text-xs text-slate-500 dark:text-zinc-400">CI CBOM &amp; Linter</div>
+            <div className="text-xs text-slate-500 dark:text-zinc-400">Automated Monitoring</div>
             <div className="text-2xl font-bold text-slate-950 tabular-nums dark:text-white">
-              {latestCbom ? `${latestCbom.quantumSafeCount} safe` : 'Not linked'}
+              {scheduledCount}/{domains.length} active
             </div>
             <p className="font-mono text-[11px] text-slate-400 dark:text-zinc-500">
-              {latestCbom
-                ? `${latestCbom.quantumVulnerableCount} classical · ${latestCbom.schemaLintFindings.length} bloat warns`
-                : 'Connect @quantumtrust/cli in CI'}
+              {regressionCount > 0
+                ? `${regressionCount} regression alert${regressionCount === 1 ? '' : 's'} logged`
+                : latestCbom
+                  ? `0 regressions · ${latestCbom.quantumSafeCount} CI safe`
+                  : 'Daily 06:00 UTC drift checks'}
             </p>
           </div>
 
@@ -468,15 +648,28 @@ export function DashboardClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <form onSubmit={handleAddDomain} className="flex items-center gap-2">
+                <form onSubmit={handleAddDomain} className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     value={newDomain}
                     onChange={(e) => setNewDomain(e.target.value)}
                     placeholder="api.yourcompany.com"
                     disabled={addingDomain}
-                    className="w-48 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 sm:w-56"
+                    className="w-44 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 sm:w-52"
                   />
+                  <select
+                    aria-label="Monitoring frequency"
+                    value={newDomainFreq}
+                    onChange={(e) =>
+                      setNewDomainFreq(e.target.value as 'daily' | 'weekly' | 'manual')
+                    }
+                    disabled={addingDomain}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="manual">Manual</option>
+                  </select>
                   <button
                     type="submit"
                     disabled={addingDomain}
@@ -532,9 +725,9 @@ export function DashboardClient({
                     <tr className="border-b border-slate-200/80 bg-slate-50/70 font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
                       <th className="px-6 py-2.5 font-medium">Endpoint</th>
                       <th className="px-4 py-2.5 font-medium">Grade</th>
+                      <th className="px-4 py-2.5 font-medium">Trend</th>
                       <th className="px-4 py-2.5 font-medium">Key Exchange</th>
-                      <th className="px-4 py-2.5 font-medium">Edge / Origin</th>
-                      <th className="px-4 py-2.5 font-medium">Cert &amp; HSTS</th>
+                      <th className="px-4 py-2.5 font-medium">Schedule</th>
                       <th className="px-6 py-2.5 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
@@ -558,11 +751,12 @@ export function DashboardClient({
                               {item.domain}
                             </span>
                           )}
-                          {item.latestScan?.tls.resolvedIp ? (
-                            <div className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
-                              {item.latestScan.tls.resolvedIp}
-                            </div>
-                          ) : null}
+                          <div className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+                            {item.latestScan?.authEdge.edgeProvider ?? 'Direct origin'}
+                            {item.latestScan?.tls.resolvedIp
+                              ? ` · ${item.latestScan.tls.resolvedIp}`
+                              : ''}
+                          </div>
                         </td>
                         <td className="px-4 py-3 font-mono tabular-nums">
                           {item.latestScan ? (
@@ -575,42 +769,53 @@ export function DashboardClient({
                             <span className="text-slate-400">Pending</span>
                           )}
                         </td>
+                        <td className="px-4 py-3">
+                          <ScoreSparkline points={item.scoreHistory} />
+                        </td>
                         <td className="px-4 py-3 font-mono">
                           {item.latestScan ? (
-                            <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-zinc-300">
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  item.latestScan.tls.supportsHybridMlKem
-                                    ? 'bg-emerald-500'
-                                    : 'bg-amber-500'
-                                }`}
-                              />
-                              {item.latestScan.tls.negotiatedGroup ?? 'Classical'}
-                            </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-zinc-400">
-                          {item.latestScan?.authEdge.edgeProvider ?? 'Direct origin'}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-slate-600 tabular-nums dark:text-zinc-400">
-                          {item.latestScan ? (
-                            <>
-                              {item.latestScan.tls.totalCertChainBytes.toLocaleString()} B ·{' '}
-                              <span
-                                className={
-                                  item.latestScan.authEdge.hstsEnabled
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-amber-700 dark:text-amber-300'
-                                }
-                              >
-                                {item.latestScan.authEdge.hstsEnabled ? 'HSTS' : 'No HSTS'}
+                            <div>
+                              <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-zinc-300">
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    item.latestScan.tls.supportsHybridMlKem
+                                      ? 'bg-emerald-500'
+                                      : 'bg-amber-500'
+                                  }`}
+                                />
+                                {item.latestScan.tls.negotiatedGroup ?? 'Classical'}
                               </span>
-                            </>
+                              <div className="text-[10px] text-slate-400 tabular-nums dark:text-zinc-500">
+                                {item.latestScan.tls.totalCertChainBytes.toLocaleString()} B ·{' '}
+                                {item.latestScan.authEdge.hstsEnabled ? 'HSTS' : 'No HSTS'}
+                              </div>
+                            </div>
                           ) : (
                             '—'
                           )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <select
+                            aria-label={`Schedule for ${item.domain}`}
+                            value={item.monitorFrequency}
+                            disabled={updatingFreqId === item.id}
+                            onChange={(e) =>
+                              void handleFrequencyChange(
+                                item.id,
+                                e.target.value as 'daily' | 'weekly' | 'manual'
+                              )
+                            }
+                            className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-slate-700 outline-none focus:border-indigo-500 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                          >
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="manual">Manual</option>
+                          </select>
+                          {item.lastCheckedAt ? (
+                            <div className="mt-0.5 font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+                              {new Date(item.lastCheckedAt).toLocaleDateString()}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="px-6 py-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
@@ -693,7 +898,235 @@ export function DashboardClient({
         </div>
       ) : null}
 
-      {/* TAB 2: CI/CD & CBOM */}
+      {/* TAB 2: Automated Monitoring & Drift Alerts */}
+      {activeTab === 'alerts' ? (
+        <div className="space-y-6">
+          {!monitoringSchemaReady ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <strong>Database migration pending:</strong> Run{' '}
+              <code className="font-mono">supabase/migrations/20261205_monitoring_alerts.sql</code>{' '}
+              in your Supabase SQL Editor to enable saving custom alert rules and storing drift
+              history.
+            </div>
+          ) : null}
+
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left: Alert Channels & Thresholds */}
+            <form
+              onSubmit={handleSaveAlerts}
+              className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111114] lg:col-span-5"
+            >
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                  <Bell className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  Drift Alert Channels
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                  Scheduled checks run daily at 06:00 UTC. Get notified immediately if hybrid
+                  ML-KEM breaks or your PQC score drops.
+                </p>
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-medium text-slate-800 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-200">
+                <span>Email drift notifications</span>
+                <input
+                  type="checkbox"
+                  checked={emailEnabled}
+                  onChange={(e) => setEmailEnabled(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+                />
+              </label>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  Alert email recipient
+                </label>
+                <input
+                  type="email"
+                  value={alertEmail}
+                  disabled={!emailEnabled}
+                  onChange={(e) => setAlertEmail(e.target.value)}
+                  placeholder="security@company.com"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-500 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  Slack / Discord / Custom Webhook URL
+                </label>
+                <input
+                  type="url"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  placeholder="https://hooks.slack.com/services/..."
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+                <p className="text-[11px] text-slate-400 dark:text-zinc-500">
+                  HTTPS public endpoints only (SSRF-protected). Compatible with Slack Incoming
+                  Webhooks &amp; Discord <code className="font-mono">/slack</code> webhooks.
+                </p>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-200/80 pt-3 dark:border-zinc-800">
+                <span className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  Trigger conditions
+                </span>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={alertOnMlKemLoss}
+                    onChange={(e) => setAlertOnMlKemLoss(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+                  />
+                  Alert if Hybrid ML-KEM (X25519MLKEM768) drops
+                </label>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-zinc-300">
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={alertOnScoreDrop}
+                      onChange={(e) => setAlertOnScoreDrop(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+                    />
+                    Alert when score drops by &ge;
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    disabled={!alertOnScoreDrop}
+                    value={minScoreDrop}
+                    onChange={(e) => setMinScoreDrop(Number(e.target.value) || 5)}
+                    className="w-16 rounded-md border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs text-slate-900 outline-none focus:border-indigo-500 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                  />
+                  <span>pts</span>
+                </div>
+              </div>
+
+              {alertError ? (
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{alertError}</p>
+              ) : null}
+              {alertMessage ? (
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  {alertMessage}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={testingAlert || savingAlerts}
+                  onClick={() => void handleSendTestAlert()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  {testingAlert ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  Send test alert
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingAlerts}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                >
+                  {savingAlerts ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Save settings
+                </button>
+              </div>
+            </form>
+
+            {/* Right: Drift & Compliance Timeline */}
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111114] lg:col-span-7">
+              <div className="border-b border-slate-200/90 px-6 py-4 dark:border-zinc-800">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                  <Activity className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  Drift &amp; Compliance Audit Log ({driftEvents.length})
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                  Every regression and PQC remediation milestone detected across automated &amp;
+                  manual scans.
+                </p>
+              </div>
+
+              {driftEvents.length === 0 ? (
+                <div className="p-8 text-center">
+                  <ShieldCheck className="mx-auto h-7 w-7 text-emerald-500/70" />
+                  <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                    No PQC drift events detected yet
+                  </h3>
+                  <p className="mx-auto mt-1 max-w-md text-xs text-slate-500 dark:text-zinc-400">
+                    When daily scheduled checks or manual rescans detect a change in hybrid ML-KEM
+                    support, grade, or certificate size, it is logged here as immutable compliance
+                    evidence.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-zinc-800/80">
+                  {driftEvents.map((ev) => (
+                    <div key={ev.id} className="space-y-1.5 px-6 py-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                              ev.severity === 'critical'
+                                ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300'
+                                : ev.severity === 'warning'
+                                  ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                                  : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                            }`}
+                          >
+                            {ev.severity}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                            {ev.domain}
+                          </span>
+                          {ev.scoreBefore !== null && ev.scoreAfter !== null ? (
+                            <span className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-zinc-400">
+                              {ev.scoreBefore} &rarr; {ev.scoreAfter}
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+                          {new Date(ev.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-slate-600 dark:text-zinc-400">{ev.summary}</p>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 font-mono text-[10px]">
+                        {ev.notifiedEmail ? (
+                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                            Email sent
+                          </span>
+                        ) : null}
+                        {ev.notifiedWebhook ? (
+                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                            Webhook sent
+                          </span>
+                        ) : null}
+                        {ev.currentScanId ? (
+                          <Link
+                            href={`/report/${ev.currentScanId}`}
+                            className="inline-flex items-center gap-0.5 text-indigo-600 hover:underline dark:text-indigo-400"
+                          >
+                            Inspect report
+                            <ArrowUpRight className="h-3 w-3" />
+                          </Link>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 3: CI/CD & CBOM */}
       {activeTab === 'ci' ? (
         <div className="space-y-6">
           <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111114]">
