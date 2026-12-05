@@ -54,9 +54,8 @@ export default async function TrustPage(props: {
   return (
     <div className="space-y-8">
       {/* Verified Trust Center Header */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111114] sm:p-8">
-        <div className="bg-grid-subtle pointer-events-none absolute inset-0" aria-hidden="true" />
-        <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-start">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#1e2636] dark:bg-[#111622] sm:p-8">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-start">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               <ShieldCheck className="h-3.5 w-3.5" />
