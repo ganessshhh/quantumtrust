@@ -12,6 +12,8 @@ import { LeadRequestSchema } from '../src/lib/lead-schema.ts';
 import { verifyCronAuthorization } from '../src/lib/monitor-runner.ts';
 import { buildFounderAlertEmail, escapeHtml } from '../src/lib/notify.ts';
 import { hashApiKey, verifyApiKeyHash } from '../src/lib/org-store.ts';
+import { buildExecutivePdfReport, sanitizePdfText } from '../src/lib/pdf-report.ts';
+import { getPlanEntitlements, normalizePlanTier } from '../src/lib/plans.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import { isValidReportId } from '../src/lib/store.ts';
 import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
@@ -289,5 +291,62 @@ describe('Web App Security Controls', () => {
     assert.equal(verifyCronAuthorization(secret, secret), false);
     assert.equal(verifyCronAuthorization(null, secret), false);
     assert.equal(verifyCronAuthorization(`Bearer ${secret}`, undefined), false);
+  });
+
+  it('enforces Free vs Pro vs Enterprise plan entitlements cleanly', () => {
+    assert.equal(normalizePlanTier('free'), 'free');
+    assert.equal(normalizePlanTier('rfp_pack'), 'pro');
+    assert.equal(normalizePlanTier('PRO'), 'pro');
+    assert.equal(normalizePlanTier('enterprise'), 'team');
+    assert.equal(normalizePlanTier('unknown_tier'), 'free');
+
+    const free = getPlanEntitlements('free');
+    assert.equal(free.maxDomains, 2);
+    assert.equal(free.allowScheduledMonitoring, false);
+    assert.equal(free.allowWebhookAlerts, false);
+    assert.equal(free.allowPublicTrustPage, false);
+    assert.equal(free.allowPdfAuditPack, false);
+
+    const pro = getPlanEntitlements('pro');
+    assert.equal(pro.maxDomains, 25);
+    assert.equal(pro.allowScheduledMonitoring, true);
+    assert.equal(pro.allowWebhookAlerts, true);
+    assert.equal(pro.allowPublicTrustPage, true);
+    assert.equal(pro.allowPdfAuditPack, true);
+
+    const team = getPlanEntitlements('team');
+    assert.equal(team.maxDomains, 100);
+  });
+
+  it('generates a valid Executive PDF Audit Pack and sanitizes Unicode safely', async () => {
+    assert.equal(sanitizePdfText('Score 96 → 62 — ≥ 14 KB 🚀'), 'Score 96 -> 62 - >= 14 KB');
+
+    const report = makeMockReport({
+      score: 68,
+      grade: 'C',
+      supportsHybridMlKem: false,
+      totalCertChainBytes: 15_200,
+    });
+    report.recommendations = [
+      {
+        id: 'enable-mlkem',
+        severity: 'critical',
+        layer: 'transport',
+        title: 'Enable Hybrid ML-KEM (X25519MLKEM768) — Action Required',
+        detail: 'Endpoint only negotiated classical X25519.',
+        remediation: 'Upgrade TLS terminator to OpenSSL 3.5+ or enable Cloudflare PQC edge.',
+      },
+    ];
+
+    const pdfBytes = await buildExecutivePdfReport({
+      subjectName: 'Acme Fintech — Global™',
+      reports: [report],
+      appBaseUrl: 'https://quantumtrust.vercel.app',
+      verificationUrl: 'https://quantumtrust.vercel.app/trust/acme-fintech',
+    });
+
+    assert.ok(pdfBytes.byteLength > 1_500, 'Expected non-trivial PDF output');
+    const header = Buffer.from(pdfBytes.subarray(0, 5)).toString('ascii');
+    assert.equal(header, '%PDF-');
   });
 });

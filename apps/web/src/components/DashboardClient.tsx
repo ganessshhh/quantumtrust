@@ -23,8 +23,10 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Sparkles,
   Terminal,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { PqcGrade, ScanRecommendation } from '@quantumtrust/pqc-scanner';
 import type { DashboardWorkspaceData, DomainHistoryPoint } from '@/lib/org-store';
@@ -144,6 +146,7 @@ export function DashboardClient({
   const router = useRouter();
   const {
     organization,
+    entitlements,
     domains,
     cbomSnapshots,
     trustPage,
@@ -154,9 +157,23 @@ export function DashboardClient({
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
 
+  // Upgrade modal controls
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
+  const [requestedPlan, setRequestedPlan] = useState<'pro' | 'team' | 'audit_sprint'>('pro');
+  const [upgradeNotes, setUpgradeNotes] = useState('');
+  const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
+  const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null);
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
+
+  const isFreePlan = entitlements.tier === 'free';
+  const domainCapReached = domains.length >= entitlements.maxDomains;
+
   // Domain controls
   const [newDomain, setNewDomain] = useState('');
-  const [newDomainFreq, setNewDomainFreq] = useState<'daily' | 'weekly' | 'manual'>('daily');
+  const [newDomainFreq, setNewDomainFreq] = useState<'daily' | 'weekly' | 'manual'>(
+    entitlements.allowScheduledMonitoring ? 'daily' : 'manual'
+  );
   const [addingDomain, setAddingDomain] = useState(false);
   const [rescanningId, setRescanningId] = useState<string | null>(null);
   const [updatingFreqId, setUpdatingFreqId] = useState<string | null>(null);
@@ -434,6 +451,43 @@ export function DashboardClient({
     );
   }
 
+  function openUpgradeModal(reason?: string) {
+    setUpgradeReason(reason ?? null);
+    setUpgradeError(null);
+    setUpgradeMessage(null);
+    setUpgradeOpen(true);
+  }
+
+  async function handleUpgradeRequest(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setUpgradeError(null);
+    setUpgradeMessage(null);
+    setSubmittingUpgrade(true);
+    try {
+      const res = await fetch('/api/org/upgrade-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestedPlan,
+          notes: upgradeNotes.trim() || undefined,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !data?.ok) {
+        setUpgradeError(data?.error ?? 'Could not submit upgrade request.');
+        setSubmittingUpgrade(false);
+        return;
+      }
+      setUpgradeMessage(
+        'Request received! We have emailed our team and will activate Pro on your workspace shortly.'
+      );
+      setSubmittingUpgrade(false);
+    } catch {
+      setUpgradeError('Network error while submitting upgrade request.');
+      setSubmittingUpgrade(false);
+    }
+  }
+
   async function handleSaveTrustPage(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setTrustError(null);
@@ -484,7 +538,10 @@ export function DashboardClient({
               {organization.name}
             </h1>
             <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-medium uppercase text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
-              {organization.plan}
+              {entitlements.label}
+            </span>
+            <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500">
+              {domains.length}/{entitlements.maxDomains} endpoints
             </span>
           </div>
           <p className="mt-0.5 font-mono text-xs text-slate-500 dark:text-zinc-400">
@@ -493,6 +550,16 @@ export function DashboardClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isFreePlan ? (
+            <button
+              type="button"
+              onClick={() => openUpgradeModal()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Upgrade to Pro
+            </button>
+          ) : null}
           {trustPage.isPublic ? (
             <>
               <button
@@ -660,28 +727,54 @@ export function DashboardClient({
                   <select
                     aria-label="Monitoring frequency"
                     value={newDomainFreq}
-                    onChange={(e) =>
-                      setNewDomainFreq(e.target.value as 'daily' | 'weekly' | 'manual')
-                    }
+                    onChange={(e) => {
+                      const val = e.target.value as 'daily' | 'weekly' | 'manual';
+                      if (!entitlements.allowScheduledMonitoring && val !== 'manual') {
+                        openUpgradeModal(
+                          'Automated daily & weekly cron scans are included on the Pro plan.'
+                        );
+                        return;
+                      }
+                      setNewDomainFreq(val);
+                    }}
                     disabled={addingDomain}
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
                   >
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
+                    <option value="daily">
+                      {entitlements.allowScheduledMonitoring ? 'Daily' : 'Daily (Pro)'}
+                    </option>
+                    <option value="weekly">
+                      {entitlements.allowScheduledMonitoring ? 'Weekly' : 'Weekly (Pro)'}
+                    </option>
                     <option value="manual">Manual</option>
                   </select>
-                  <button
-                    type="submit"
-                    disabled={addingDomain}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-                  >
-                    {addingDomain ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Plus className="h-3.5 w-3.5" />
-                    )}
-                    Add &amp; scan
-                  </button>
+                  {domainCapReached ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openUpgradeModal(
+                          `Your ${entitlements.label} plan includes up to ${entitlements.maxDomains} monitored endpoints. Upgrade to Pro for up to 25 endpoints.`
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Upgrade ({domains.length}/{entitlements.maxDomains})
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={addingDomain}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                    >
+                      {addingDomain ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Plus className="h-3.5 w-3.5" />
+                      )}
+                      Add &amp; scan
+                    </button>
+                  )}
                 </form>
 
                 {domains.length > 0 ? (
@@ -799,16 +892,24 @@ export function DashboardClient({
                             aria-label={`Schedule for ${item.domain}`}
                             value={item.monitorFrequency}
                             disabled={updatingFreqId === item.id}
-                            onChange={(e) =>
-                              void handleFrequencyChange(
-                                item.id,
-                                e.target.value as 'daily' | 'weekly' | 'manual'
-                              )
-                            }
+                            onChange={(e) => {
+                              const val = e.target.value as 'daily' | 'weekly' | 'manual';
+                              if (!entitlements.allowScheduledMonitoring && val !== 'manual') {
+                                openUpgradeModal(
+                                  'Automated daily & weekly cron scans require the Pro plan.'
+                                );
+                                return;
+                              }
+                              void handleFrequencyChange(item.id, val);
+                            }}
                             className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-slate-700 outline-none focus:border-indigo-500 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
                           >
-                            <option value="daily">Daily</option>
-                            <option value="weekly">Weekly</option>
+                            <option value="daily">
+                              {entitlements.allowScheduledMonitoring ? 'Daily' : 'Daily (Pro)'}
+                            </option>
+                            <option value="weekly">
+                              {entitlements.allowScheduledMonitoring ? 'Weekly' : 'Weekly (Pro)'}
+                            </option>
                             <option value="manual">Manual</option>
                           </select>
                           {item.lastCheckedAt ? (
@@ -952,15 +1053,31 @@ export function DashboardClient({
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
-                  Slack / Discord / Custom Webhook URL
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                    Slack / Discord / Custom Webhook URL
+                  </label>
+                  {!entitlements.allowWebhookAlerts ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openUpgradeModal(
+                          'Slack, Discord, and custom HTTPS drift webhooks are included on the Pro plan.'
+                        )
+                      }
+                      className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    >
+                      Pro · Unlock
+                    </button>
+                  ) : null}
+                </div>
                 <input
                   type="url"
                   value={webhookUrl}
+                  disabled={!entitlements.allowWebhookAlerts}
                   onChange={(e) => setWebhookUrl(e.target.value)}
                   placeholder="https://hooks.slack.com/services/..."
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
                 />
                 <p className="text-[11px] text-slate-400 dark:text-zinc-500">
                   HTTPS public endpoints only (SSRF-protected). Compatible with Slack Incoming
@@ -1277,6 +1394,51 @@ export function DashboardClient({
             </p>
 
             <div className="space-y-2.5 pt-1">
+              {entitlements.allowPdfAuditPack ? (
+                <a
+                  href="/api/exports/rfp-pack?scope=org&format=pdf"
+                  download
+                  className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs font-medium text-slate-900 transition hover:border-indigo-400 hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-zinc-100 dark:hover:border-indigo-400/60"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>
+                      <strong className="block">Executive PDF Readiness Certificate</strong>
+                      <span className="text-[11px] font-normal text-slate-600 dark:text-zinc-400">
+                        Boardroom &amp; procurement PDF audit pack
+                      </span>
+                    </span>
+                  </span>
+                  <ArrowUpRight className="h-4 w-4 text-indigo-500" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openUpgradeModal(
+                      'Organization-wide Executive PDF Readiness Certificates are included on the Pro plan.'
+                    )
+                  }
+                  className="flex w-full items-center justify-between rounded-lg border border-dashed border-indigo-300 bg-indigo-50/40 px-4 py-3 text-left text-xs font-medium text-slate-900 transition hover:border-indigo-400 hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-indigo-500/5 dark:text-zinc-100"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>
+                      <strong className="flex items-center gap-1.5">
+                        Executive PDF Readiness Certificate
+                        <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                          Pro
+                        </span>
+                      </strong>
+                      <span className="text-[11px] font-normal text-slate-500 dark:text-zinc-400">
+                        Boardroom &amp; procurement PDF audit pack
+                      </span>
+                    </span>
+                  </span>
+                  <Lock className="h-3.5 w-3.5 text-indigo-500" />
+                </button>
+              )}
+
               <a
                 href="/api/exports/rfp-pack?scope=org&format=cbom"
                 download
@@ -1344,10 +1506,23 @@ export function DashboardClient({
                 <input
                   type="checkbox"
                   checked={isPublic}
-                  onChange={(e) => setIsPublic(e.target.checked)}
+                  onChange={(e) => {
+                    if (e.target.checked && !entitlements.allowPublicTrustPage) {
+                      openUpgradeModal(
+                        'Publishing a live public Trust Center (/trust/your-company) requires the Pro plan.'
+                      );
+                      return;
+                    }
+                    setIsPublic(e.target.checked);
+                  }}
                   className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
                 />
                 Publicly visible
+                {!entitlements.allowPublicTrustPage ? (
+                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    Pro
+                  </span>
+                ) : null}
               </label>
             </div>
 
@@ -1450,6 +1625,137 @@ export function DashboardClient({
               </button>
             </div>
           </form>
+        </div>
+      ) : null}
+
+      {/* Upgrade to Pro Modal */}
+      {upgradeOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="upgrade-modal-title"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-[#111114]">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <h2
+                  id="upgrade-modal-title"
+                  className="text-sm font-semibold text-slate-950 dark:text-white"
+                >
+                  Upgrade Workspace Plan
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUpgradeOpen(false)}
+                aria-label="Close upgrade dialog"
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpgradeRequest} className="space-y-4 p-6">
+              {upgradeReason ? (
+                <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
+                  {upgradeReason}
+                </p>
+              ) : null}
+
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  Select plan
+                </label>
+                <div className="grid gap-2">
+                  {[
+                    {
+                      id: 'pro' as const,
+                      title: 'Pro — $199 / mo',
+                      desc: '25 domains, daily/weekly cron, Slack webhooks, Executive PDFs, Public Trust Center',
+                    },
+                    {
+                      id: 'audit_sprint' as const,
+                      title: '1-Week Audit Pack Sprint — $1,950 flat',
+                      desc: 'Guided fleet audit, CI CBOM setup, boardroom PDF + 30 days Pro monitoring',
+                    },
+                    {
+                      id: 'team' as const,
+                      title: 'Enterprise — $699 / mo',
+                      desc: '100 domains, custom-domain Trust Center, 12-month audit trail',
+                    },
+                  ].map((opt) => (
+                    <label
+                      key={opt.id}
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-xs transition ${
+                        requestedPlan === opt.id
+                          ? 'border-indigo-600 bg-indigo-50/60 dark:border-indigo-400 dark:bg-indigo-500/10'
+                          : 'border-slate-200 hover:border-slate-300 dark:border-zinc-800 dark:hover:border-zinc-700'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="requestedPlan"
+                        checked={requestedPlan === opt.id}
+                        onChange={() => setRequestedPlan(opt.id)}
+                        className="mt-0.5 accent-indigo-600"
+                      />
+                      <span>
+                        <strong className="block text-slate-900 dark:text-zinc-100">
+                          {opt.title}
+                        </strong>
+                        <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          {opt.desc}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  Notes or procurement deadline (optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={upgradeNotes}
+                  onChange={(e) => setUpgradeNotes(e.target.value)}
+                  placeholder="e.g., Need Trust Center & PDF pack ready for bank RFP next week"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+              </div>
+
+              {upgradeError ? (
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {upgradeError}
+                </p>
+              ) : null}
+              {upgradeMessage ? (
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  {upgradeMessage}
+                </p>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <Link
+                  href="/pricing"
+                  className="text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400"
+                >
+                  Compare all features &rarr;
+                </Link>
+                <button
+                  type="submit"
+                  disabled={submittingUpgrade || upgradeMessage !== null}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                >
+                  {submittingUpgrade ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Request Activation
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       ) : null}
     </div>

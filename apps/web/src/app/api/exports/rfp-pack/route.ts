@@ -5,6 +5,8 @@ import {
   buildRfpQuestionnaireCsv,
 } from '@/lib/exports';
 import { getDashboardWorkspace, getPublicTrustPageData } from '@/lib/org-store';
+import { buildExecutivePdfReport } from '@/lib/pdf-report';
+import { getPlanEntitlements } from '@/lib/plans';
 import { getScanReport, isValidReportId } from '@/lib/store';
 import { getAuthenticatedUser } from '@/lib/supabase-ssr';
 import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
@@ -31,15 +33,16 @@ export async function GET(request: Request): Promise<NextResponse> {
   const scope = url.searchParams.get('scope')?.trim().toLowerCase();
   const format = (url.searchParams.get('format') ?? 'cbom').trim().toLowerCase();
 
-  if (format !== 'cbom' && format !== 'csv' && format !== 'md') {
+  if (format !== 'cbom' && format !== 'csv' && format !== 'md' && format !== 'pdf') {
     return NextResponse.json(
-      { error: 'Supported formats: cbom, csv, md.', code: 'INVALID_FORMAT' },
+      { error: 'Supported formats: cbom, csv, md, pdf.', code: 'INVALID_FORMAT' },
       { status: 400 }
     );
   }
 
   let subjectName = '';
   let reports: PqcScanReport[] = [];
+  let verificationPath = '';
 
   if (scope === 'org') {
     const user = await getAuthenticatedUser();
@@ -50,7 +53,21 @@ export async function GET(request: Request): Promise<NextResponse> {
     if (!workspace) {
       return NextResponse.json({ error: 'Workspace not found.', code: 'NOT_FOUND' }, { status: 404 });
     }
+    const entitlements = getPlanEntitlements(workspace.organization.plan, user.email);
+    if (format === 'pdf' && !entitlements.allowPdfAuditPack) {
+      return NextResponse.json(
+        {
+          error: 'Boardroom Executive PDF Audit Packs require the Pro plan.',
+          code: 'PLAN_REQUIRED',
+          requiredPlan: 'pro',
+        },
+        { status: 403 }
+      );
+    }
     subjectName = workspace.organization.name;
+    verificationPath = workspace.trustPage.isPublic
+      ? `/trust/${workspace.organization.slug}`
+      : '/dashboard';
     reports = workspace.domains
       .map((d) => d.latestScan)
       .filter((s): s is PqcScanReport => s !== null);
@@ -69,6 +86,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       );
     }
     subjectName = report.domain;
+    verificationPath = `/report/${report.id}`;
     reports = [report];
   } else if (trustSlug) {
     if (!SLUG_REGEX.test(trustSlug)) {
@@ -85,6 +103,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       );
     }
     subjectName = trustData.organization.name;
+    verificationPath = `/trust/${trustData.organization.slug}`;
     reports = trustData.domains
       .map((d) => d.latestScan)
       .filter((s): s is PqcScanReport => s !== null);
@@ -97,6 +116,24 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   const baseName = safeFilenameBase(subjectName);
   const appBaseUrl = process.env['NEXT_PUBLIC_APP_URL']?.trim() || url.origin;
+
+  if (format === 'pdf') {
+    const pdfBytes = await buildExecutivePdfReport({
+      subjectName,
+      reports,
+      appBaseUrl,
+      verificationUrl: `${appBaseUrl.replace(/\/+$/, '')}${verificationPath}`,
+    });
+    return new NextResponse(Buffer.from(pdfBytes), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${baseName}-pqc-audit-pack.pdf"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
 
   if (format === 'cbom') {
     const cbom = buildCycloneDxFromScans(subjectName, reports);

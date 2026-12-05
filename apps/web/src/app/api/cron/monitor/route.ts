@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isDomainDueForMonitor } from '@/lib/drift';
 import { runMonitoredDomainScan, verifyCronAuthorization } from '@/lib/monitor-runner';
+import { getPlanEntitlements } from '@/lib/plans';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
 export const runtime = 'nodejs';
@@ -68,9 +69,35 @@ export async function GET(request: Request): Promise<NextResponse> {
     }));
   }
 
+  // Load organization names, plans & trust contact emails in batch
+  const orgIds = Array.from(new Set(rows.map((r) => r.org_id)));
+  const [orgsRes, trustRes] = await Promise.all([
+    admin.from('organizations').select('id,name,plan').in('id', orgIds),
+    admin.from('trust_pages').select('org_id,contact_email').in('org_id', orgIds),
+  ]);
+
+  const orgNameMap = new Map<string, string>();
+  const eligibleOrgIds = new Set<string>();
+  for (const o of orgsRes.data ?? []) {
+    const id = o.id as string;
+    orgNameMap.set(id, o.name as string);
+    const entitlements = getPlanEntitlements((o.plan as string | null) ?? 'free');
+    if (entitlements.allowScheduledMonitoring) {
+      eligibleOrgIds.add(id);
+    }
+  }
+  const orgEmailMap = new Map<string, string | null>();
+  for (const t of trustRes.data ?? []) {
+    orgEmailMap.set(t.org_id as string, (t.contact_email as string | null) ?? null);
+  }
+
   const nowMs = Date.now();
   const due = rows
-    .filter((row) => isDomainDueForMonitor(row.monitor_frequency, row.last_checked_at, nowMs))
+    .filter(
+      (row) =>
+        eligibleOrgIds.has(row.org_id) &&
+        isDomainDueForMonitor(row.monitor_frequency, row.last_checked_at, nowMs)
+    )
     .slice(0, MAX_DOMAINS_PER_RUN);
 
   if (due.length === 0) {
@@ -81,22 +108,6 @@ export async function GET(request: Request): Promise<NextResponse> {
       alertsSent: 0,
       errors: 0,
     });
-  }
-
-  // Load organization names & trust contact emails in batch
-  const orgIds = Array.from(new Set(due.map((r) => r.org_id)));
-  const [orgsRes, trustRes] = await Promise.all([
-    admin.from('organizations').select('id,name').in('id', orgIds),
-    admin.from('trust_pages').select('org_id,contact_email').in('org_id', orgIds),
-  ]);
-
-  const orgNameMap = new Map<string, string>();
-  for (const o of orgsRes.data ?? []) {
-    orgNameMap.set(o.id as string, o.name as string);
-  }
-  const orgEmailMap = new Map<string, string | null>();
-  for (const t of trustRes.data ?? []) {
-    orgEmailMap.set(t.org_id as string, (t.contact_email as string | null) ?? null);
   }
 
   const origin = new URL(request.url).origin;

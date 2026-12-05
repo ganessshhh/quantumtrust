@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { validateWebhookUrl } from '@/lib/alerts';
 import { getOrCreateOrganizationForUser } from '@/lib/org-store';
+import { getPlanEntitlements } from '@/lib/plans';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { getAuthenticatedUser } from '@/lib/supabase-ssr';
 
@@ -39,18 +40,30 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     );
   }
 
+  const org = await getOrCreateOrganizationForUser(user.id, user.email);
+  if (!org) {
+    return NextResponse.json({ error: 'Workspace unavailable.' }, { status: 500 });
+  }
+
+  const entitlements = getPlanEntitlements(org.plan, user.email);
+
   let normalizedWebhook: string | null = null;
   if (parsed.data.webhookUrl && parsed.data.webhookUrl.trim().length > 0) {
+    if (!entitlements.allowWebhookAlerts) {
+      return NextResponse.json(
+        {
+          error: 'Slack, Discord, and custom webhook drift alerts require the Pro plan.',
+          code: 'PLAN_REQUIRED',
+          requiredPlan: 'pro',
+        },
+        { status: 403 }
+      );
+    }
     const check = await validateWebhookUrl(parsed.data.webhookUrl);
     if (!check.ok) {
       return NextResponse.json({ error: check.error }, { status: 400 });
     }
     normalizedWebhook = check.normalizedUrl;
-  }
-
-  const org = await getOrCreateOrganizationForUser(user.id, user.email);
-  if (!org) {
-    return NextResponse.json({ error: 'Workspace unavailable.' }, { status: 500 });
   }
 
   const alertEmail =
