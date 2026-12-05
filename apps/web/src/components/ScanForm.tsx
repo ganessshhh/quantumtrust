@@ -114,7 +114,7 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
     <div className="w-full max-w-2xl">
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm transition focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/10 dark:border-zinc-800 dark:bg-[#111114] dark:focus-within:border-indigo-400/80 dark:focus-within:ring-indigo-500/15 sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-md shadow-slate-900/5 ring-1 ring-slate-900/[0.03] transition focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/15 dark:border-zinc-700/80 dark:bg-zinc-950/90 dark:shadow-none dark:ring-white/[0.04] dark:focus-within:border-indigo-400/80 dark:focus-within:ring-indigo-500/20 sm:flex-row sm:items-center"
       >
         <div className="relative flex flex-1 items-center">
           <Globe className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400 dark:text-zinc-500" />

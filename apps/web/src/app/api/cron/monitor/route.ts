@@ -127,7 +127,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       try {
         const result = await runMonitoredDomainScan({
           orgId: row.org_id,
-          organizationName: orgNameMap.get(row.org_id) ?? 'QuantumTrust Workspace',
+          organizationName: orgNameMap.get(row.org_id) ?? 'Pyss Workspace',
           fallbackAlertEmail: orgEmailMap.get(row.org_id) ?? null,
           domainRowId: row.id,
           domain: row.domain,

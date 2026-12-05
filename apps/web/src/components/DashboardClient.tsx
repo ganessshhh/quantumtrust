@@ -39,7 +39,7 @@ const ALL_FRAMEWORKS = [
   'India RBI Q-SAFE / CERT-In',
 ] as const;
 
-const GH_ACTION_SNIPPET = `name: QuantumTrust PQC CBOM Check
+const GH_ACTION_SNIPPET = `name: Pyss PQC CBOM Check
 on: [push, pull_request]
 permissions:
   contents: read
@@ -1290,7 +1290,7 @@ export function DashboardClient({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-zinc-300">
-                <span>Drop into `.github/workflows/quantumtrust-pqc.yml`</span>
+                <span>Drop into `.github/workflows/pyss-pqc.yml`</span>
                 <button
                   type="button"
                   onClick={() => void copyText(GH_ACTION_SNIPPET, setCopiedYaml)}
@@ -1672,17 +1672,17 @@ export function DashboardClient({
                   {[
                     {
                       id: 'pro' as const,
-                      title: 'Pro — $199 / mo',
+                      title: 'Pro — $99 / mo',
                       desc: '25 domains, daily/weekly cron, Slack webhooks, Executive PDFs, Public Trust Center',
                     },
                     {
                       id: 'audit_sprint' as const,
-                      title: '1-Week Audit Pack Sprint — $1,950 flat',
+                      title: '1-Week Audit Pack Sprint — $975 flat',
                       desc: 'Guided fleet audit, CI CBOM setup, boardroom PDF + 30 days Pro monitoring',
                     },
                     {
                       id: 'team' as const,
-                      title: 'Enterprise — $699 / mo',
+                      title: 'Enterprise — $349 / mo',
                       desc: '100 domains, custom-domain Trust Center, 12-month audit trail',
                     },
                   ].map((opt) => (

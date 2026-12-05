@@ -84,12 +84,12 @@ function gradeRgb(grade: PqcGrade) {
 
 export async function buildExecutivePdfReport(input: ExecutivePdfInput): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  const titleSubject = sanitizePdfText(input.subjectName) || 'QuantumTrust Organization';
+  const titleSubject = sanitizePdfText(input.subjectName) || 'Pyss Organization';
 
-  pdfDoc.setTitle(`${titleSubject} - Post-Quantum Cryptography Readiness Audit Pack`);
-  pdfDoc.setAuthor('QuantumTrust');
+  pdfDoc.setTitle(`${titleSubject} - Pyss Post-Quantum Readiness Audit Pack`);
+  pdfDoc.setAuthor('Pyss — Post-quantum Yardstick for Security Status');
   pdfDoc.setSubject('NIST IR 8547 / EU NIS2 / India RBI Q-SAFE Post-Quantum Readiness Assessment');
-  pdfDoc.setCreator('QuantumTrust PQC Scanner');
+  pdfDoc.setCreator('Pyss PQC Audit Engine');
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -122,7 +122,7 @@ export async function buildExecutivePdfReport(input: ExecutivePdfInput): Promise
       height: 38,
       color: slate950,
     });
-    page.drawText('QUANTUMTRUST  |  PQC READINESS AUDIT PACK', {
+    page.drawText('PYSS  |  POST-QUANTUM YARDSTICK FOR SECURITY STATUS', {
       x: MARGIN,
       y: PAGE_HEIGHT - 23,
       size: 9,
@@ -155,7 +155,7 @@ export async function buildExecutivePdfReport(input: ExecutivePdfInput): Promise
     color: slate950,
   });
 
-  page.drawText('QUANTUMTRUST', {
+  page.drawText('PYSS  |  POST-QUANTUM YARDSTICK FOR SECURITY STATUS', {
     x: MARGIN,
     y: PAGE_HEIGHT - 30,
     size: 11,
@@ -612,7 +612,7 @@ export async function buildExecutivePdfReport(input: ExecutivePdfInput): Promise
       color: slate200,
     });
     p.drawText(
-      `QuantumTrust PQC Audit Pack  |  ${sanitizePdfText(input.appBaseUrl).slice(0, 48)}`,
+      `Pyss PQC Audit Pack  |  ${sanitizePdfText(input.appBaseUrl).slice(0, 48)}`,
       {
         x: MARGIN,
         y: 24,

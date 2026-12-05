@@ -111,10 +111,10 @@ export function buildDriftAlertEmail(
 
   const hasCritical = payload.drifts.some((d) => d.severity === 'critical');
   const prefix = payload.isTest
-    ? '[QuantumTrust Test Alert]'
+    ? '[Pyss Test Alert]'
     : hasCritical
-      ? '[QuantumTrust CRITICAL]'
-      : '[QuantumTrust Warning]';
+      ? '[Pyss CRITICAL]'
+      : '[Pyss Warning]';
 
   const subject = `${prefix} PQC Drift Detected on ${payload.domain}`;
 
@@ -175,7 +175,7 @@ export function buildDriftAlertEmail(
       <a href="${escapeHtml(dashboardUrl)}" style="display: inline-block; margin-left: 12px; color: #4f46e5; text-decoration: none; font-size: 13px; font-weight: 500;">Open Dashboard &rarr;</a>
     </p>
     <p style="margin: 20px 0 0; font-size: 12px; color: #94a3b8;">
-      You are receiving this because automated drift alerts are enabled for your QuantumTrust workspace.
+      You are receiving this because automated drift alerts are enabled for your Pyss workspace.
     </p>
   </body>
 </html>`;
@@ -195,7 +195,7 @@ export async function sendDriftAlertEmail(
 
   const from =
     process.env['RESEND_FROM_EMAIL']?.trim() ||
-    'QuantumTrust Alerts <onboarding@resend.dev>';
+    'Pyss Alerts <onboarding@resend.dev>';
   const appBaseUrl =
     process.env['NEXT_PUBLIC_APP_URL']?.trim() ||
     requestOrigin ||
@@ -247,8 +247,8 @@ export async function sendDriftWebhook(
     : `${appBaseUrl}/dashboard`;
 
   const headline = payload.isTest
-    ? `QuantumTrust Test Alert — ${payload.domain}`
-    : `QuantumTrust PQC Drift Alert — ${payload.domain}`;
+    ? `Pyss Test Alert — ${payload.domain}`
+    : `Pyss PQC Drift Alert — ${payload.domain}`;
 
   const summaryLines = payload.drifts
     .map(
@@ -256,7 +256,7 @@ export async function sendDriftWebhook(
     )
     .join('\n');
 
-  // Slack & Discord-compatible payload with structured QuantumTrust metadata
+  // Slack & Discord-compatible payload with structured Pyss metadata
   const body = {
     text: `${headline}\n${summaryLines}\nReport: ${reportUrl}`,
     blocks: [
@@ -268,7 +268,7 @@ export async function sendDriftWebhook(
         },
       },
     ],
-    quantumtrust: {
+    pyss: {
       event: payload.isTest ? 'pqc.drift.test' : 'pqc.drift.detected',
       organization: payload.organizationName,
       domain: payload.domain,
@@ -283,7 +283,7 @@ export async function sendDriftWebhook(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'User-Agent': 'QuantumTrust-Monitor/1.0',
+        'User-Agent': 'Pyss-Monitor/1.0',
       },
       body: JSON.stringify(body),
       redirect: 'error',

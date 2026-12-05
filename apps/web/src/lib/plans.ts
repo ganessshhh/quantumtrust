@@ -27,8 +27,8 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
   pro: {
     tier: 'pro',
     label: 'Pro',
-    priceMonthlyUsd: 199,
-    priceLabel: '$199 / mo',
+    priceMonthlyUsd: 99,
+    priceLabel: '$99 / mo',
     maxDomains: 25,
     allowScheduledMonitoring: true,
     allowWebhookAlerts: true,
@@ -38,8 +38,8 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
   team: {
     tier: 'team',
     label: 'Enterprise',
-    priceMonthlyUsd: 699,
-    priceLabel: '$699 / mo',
+    priceMonthlyUsd: 349,
+    priceLabel: '$349 / mo',
     maxDomains: 100,
     allowScheduledMonitoring: true,
     allowWebhookAlerts: true,

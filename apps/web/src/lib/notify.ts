@@ -26,7 +26,7 @@ export function buildFounderAlertEmail(
   const reportUrl = lead.scanId ? `${cleanBase}/report/${lead.scanId}` : null;
   const safeReportUrl = reportUrl ? escapeHtml(reportUrl) : null;
 
-  const subject = `[QuantumTrust] New Audit Pack Request — ${lead.companyName}${
+  const subject = `[Pyss] New Audit Pack Request — ${lead.companyName}${
     lead.domain ? ` (${lead.domain})` : ''
   }`;
 
@@ -86,7 +86,7 @@ export async function sendLeadAlertEmail(
 
   const from =
     process.env['RESEND_FROM_EMAIL']?.trim() ||
-    'QuantumTrust Alerts <onboarding@resend.dev>';
+    'Pyss Alerts <onboarding@resend.dev>';
   const appBaseUrl =
     process.env['NEXT_PUBLIC_APP_URL']?.trim() ||
     requestOrigin ||
@@ -139,12 +139,12 @@ export async function sendLeadAlertEmail(
           subject: `We received your PQC Audit Pack request (${lead.domain ?? lead.companyName})`,
           text: `Hi ${lead.companyName},\n\nWe received your Founding Pilot PQC & CBOM Audit Pack request for ${
             lead.domain ?? 'your endpoint'
-          }.${reportUrl ? `\n\nYour live report link: ${reportUrl}` : ''}\n\nWe'll follow up shortly with next steps.\n\n— QuantumTrust`,
+          }.${reportUrl ? `\n\nYour live report link: ${reportUrl}` : ''}\n\nWe'll follow up shortly with next steps.\n\n— Pyss (Post-quantum Yardstick for Security Status)`,
           html: `<p>Hi ${escapeHtml(lead.companyName)},</p><p>We received your Founding Pilot PQC &amp; CBOM Audit Pack request for <code>${safeDomain}</code>.</p>${
             reportUrl
               ? `<p>Live report link: <a href="${escapeHtml(reportUrl)}">${escapeHtml(reportUrl)}</a></p>`
               : ''
-          }<p>We will follow up shortly with next steps.</p><p>— QuantumTrust</p>`,
+          }<p>We will follow up shortly with next steps.</p><p>— Pyss</p>`,
         }),
         signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
         cache: 'no-store',

@@ -39,10 +39,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   const org = await getOrCreateOrganizationForUser(user.id, user.email);
   const planLabel =
     parsed.data.requestedPlan === 'team'
-      ? 'Enterprise ($699/mo)'
+      ? 'Enterprise ($349/mo)'
       : parsed.data.requestedPlan === 'audit_sprint'
-        ? '1-Week PQC Audit Pack Sprint ($1,950 flat)'
-        : 'Pro ($199/mo)';
+        ? '1-Week PQC Audit Pack Sprint ($975 flat)'
+        : 'Pro ($99/mo)';
 
   const lead = await saveAuditLead({
     email: user.email,
