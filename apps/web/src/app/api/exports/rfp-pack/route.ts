@@ -22,7 +22,7 @@ function safeFilenameBase(raw: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9.-]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 64) || 'quantumtrust'
+      .slice(0, 64) || 'pyss'
   );
 }
 

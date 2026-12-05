@@ -47,14 +47,14 @@ export function buildCycloneDxFromScans(
         },
       },
       properties: [
-        { name: 'quantumtrust:domain', value: `${r.domain}:${r.port}` },
+        { name: 'pyss:domain', value: `${r.domain}:${r.port}` },
         {
-          name: 'quantumtrust:quantum_safety',
+          name: 'pyss:quantum_safety',
           value: r.tls.supportsHybridMlKem ? 'quantum-safe-hybrid' : 'quantum-vulnerable',
         },
-        { name: 'quantumtrust:edge_provider', value: r.authEdge.edgeProvider ?? 'Direct origin' },
-        { name: 'quantumtrust:fragmentation_risk', value: r.tls.fragmentationRisk },
-        { name: 'quantumtrust:score', value: `${r.score}/100 (${r.grade})` },
+        { name: 'pyss:edge_provider', value: r.authEdge.edgeProvider ?? 'Direct origin' },
+        { name: 'pyss:fragmentation_risk', value: r.tls.fragmentationRisk },
+        { name: 'pyss:score', value: `${r.score}/100 (${r.grade})` },
       ],
     });
 
@@ -79,10 +79,10 @@ export function buildCycloneDxFromScans(
           },
         },
         properties: [
-          { name: 'quantumtrust:domain', value: r.domain },
-          { name: 'quantumtrust:der_bytes', value: String(cert.sizeBytes) },
+          { name: 'pyss:domain', value: r.domain },
+          { name: 'pyss:der_bytes', value: String(cert.sizeBytes) },
           {
-            name: 'quantumtrust:quantum_safety',
+            name: 'pyss:quantum_safety',
             value: cert.isQuantumSafe ? 'quantum-safe' : 'classical-webpki',
           },
         ],
@@ -104,12 +104,12 @@ export function buildCycloneDxFromScans(
           },
         },
         properties: [
-          { name: 'quantumtrust:domain', value: r.domain },
+          { name: 'pyss:domain', value: r.domain },
           {
-            name: 'quantumtrust:projected_mldsa65_jwt_bytes',
+            name: 'pyss:projected_mldsa65_jwt_bytes',
             value: String(r.authEdge.projectedMlDsa65JwtBytes),
           },
-          { name: 'quantumtrust:cookie_4kb_risk', value: r.authEdge.cookie4KbRisk },
+          { name: 'pyss:cookie_4kb_risk', value: r.authEdge.cookie4KbRisk },
         ],
       });
     }
@@ -122,7 +122,13 @@ export function buildCycloneDxFromScans(
     version: 1,
     metadata: {
       timestamp: new Date().toISOString(),
-      tools: [{ vendor: 'QuantumTrust', name: 'QuantumTrust PQC Audit Engine', version: '0.1.0' }],
+      tools: [
+        {
+          vendor: 'Pyss',
+          name: 'Pyss — Post-quantum Yardstick for Security Status',
+          version: '0.1.0',
+        },
+      ],
       component: {
         type: 'application',
         name: subjectName,
@@ -246,7 +252,7 @@ export function buildRfpQuestionnaireCsv(
       'CycloneDX 1.6 / EU NIS2',
       'Does the organization maintain a machine-readable Cryptographic Bill of Materials (CBOM)?',
       'Available',
-      `A CycloneDX 1.6 CBOM covering live transport, certificate chains, and public signing keys is generated and maintained via QuantumTrust.`,
+      `A CycloneDX 1.6 CBOM covering live transport, certificate chains, and public signing keys is generated and maintained via Pyss (Post-quantum Yardstick for Security Status).`,
       evidenceUrl,
     ],
     [
@@ -347,6 +353,6 @@ ${recList}
 
 ---
 
-_Verified live via QuantumTrust (OpenSSL 3.5+ native \`X25519MLKEM768\`). Zero customer source code stored._
+_Verified live via Pyss — Post-quantum Yardstick for Security Status (OpenSSL 3.5+ native \`X25519MLKEM768\`). Zero customer source code stored._
 `;
 }

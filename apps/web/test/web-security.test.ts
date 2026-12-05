@@ -309,6 +309,7 @@ describe('Web App Security Controls', () => {
 
     const pro = getPlanEntitlements('pro');
     assert.equal(pro.maxDomains, 25);
+    assert.equal(pro.priceMonthlyUsd, 99);
     assert.equal(pro.allowScheduledMonitoring, true);
     assert.equal(pro.allowWebhookAlerts, true);
     assert.equal(pro.allowPublicTrustPage, true);
@@ -316,6 +317,7 @@ describe('Web App Security Controls', () => {
 
     const team = getPlanEntitlements('team');
     assert.equal(team.maxDomains, 100);
+    assert.equal(team.priceMonthlyUsd, 349);
   });
 
   it('generates a valid Executive PDF Audit Pack and sanitizes Unicode safely', async () => {

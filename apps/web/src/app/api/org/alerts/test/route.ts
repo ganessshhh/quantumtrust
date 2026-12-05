@@ -51,7 +51,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           severity: 'warning',
           eventType: 'score_drop',
           summary:
-            'Test alert: PQC drift notifications are properly connected for your QuantumTrust workspace.',
+            'Test alert: PQC drift notifications are properly connected for your Pyss workspace.',
           scoreBefore: 95,
           scoreAfter: 82,
         },

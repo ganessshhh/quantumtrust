@@ -15,8 +15,8 @@ import type { BenchmarkDataset } from '@/lib/benchmark-types';
 const dataset = rawDataset as unknown as BenchmarkDataset;
 
 export const metadata: Metadata = {
-  title: '2026 Post-Quantum Cryptography Readiness Benchmark — QuantumTrust',
-  description: `Live OpenSSL ${dataset.meta.opensslVersion} empirical benchmark of ${dataset.summary.totalDomains} B2B SaaS, Fintech, Cloud, Identity, India BFSI, and AI domains testing hybrid X25519MLKEM768 adoption.`,
+  title: '2026 Post-Quantum Cryptography Readiness Benchmark — Pyss',
+  description: `Live OpenSSL ${dataset.meta.opensslVersion} empirical benchmark by Pyss (Post-quantum Yardstick for Security Status) of ${dataset.summary.totalDomains} B2B SaaS, Fintech, Cloud, Identity, India BFSI, and AI domains testing hybrid X25519MLKEM768 adoption.`,
 };
 
 function gradeBarColor(grade: string): string {
@@ -40,42 +40,45 @@ export default function BenchmarkPage() {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <section className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-        <div className="max-w-3xl space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-indigo-50/80 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
-            <BarChart3 className="h-3.5 w-3.5" />
-            2026 Empirical Research · {summary.totalDomains} Public Domains
+      {/* Elevated Benchmark Header */}
+      <section className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111114] sm:p-8">
+        <div className="bg-grid-subtle pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-end">
+          <div className="max-w-3xl space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-indigo-50/80 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+              <BarChart3 className="h-3.5 w-3.5" />
+              Pyss 2026 Empirical Research · {summary.totalDomains} Public Domains
+            </div>
+
+            <h1 className="text-3xl font-bold tracking-[-0.03em] text-slate-950 dark:text-white sm:text-4xl">
+              State of Post-Quantum Cryptography Readiness
+            </h1>
+
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
+              Live OpenSSL <code className="font-mono text-xs">{meta.opensslVersion}</code>{' '}
+              measurement of hybrid <code className="font-mono text-xs">X25519MLKEM768</code> TLS
+              1.3 adoption, CDN edge dependency, ClientHello fragmentation, and public OIDC/JWKS
+              ML-DSA JWT bloat across 6 enterprise sectors.
+            </p>
+
+            <p className="font-mono text-[11px] text-slate-500 dark:text-zinc-500">
+              Probed{' '}
+              {new Date(meta.generatedAt).toLocaleDateString('en-US', {
+                dateStyle: 'long',
+              })}{' '}
+              · {summary.reachableCount} reachable / {summary.totalDomains} tested · Avg score{' '}
+              {summary.avgScore}/100
+            </p>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-            State of Post-Quantum Cryptography Readiness
-          </h1>
-
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
-            Live OpenSSL <code className="font-mono text-xs">{meta.opensslVersion}</code>{' '}
-            measurement of hybrid <code className="font-mono text-xs">X25519MLKEM768</code> TLS
-            1.3 adoption, CDN edge dependency, ClientHello fragmentation, and public OIDC/JWKS
-            ML-DSA JWT bloat across 6 enterprise sectors.
-          </p>
-
-          <p className="font-mono text-[11px] text-slate-500 dark:text-zinc-500">
-            Probed{' '}
-            {new Date(meta.generatedAt).toLocaleDateString('en-US', {
-              dateStyle: 'long',
-            })}{' '}
-            · {summary.reachableCount} reachable / {summary.totalDomains} tested · Avg score{' '}
-            {summary.avgScore}/100
-          </p>
+          <Link
+            href="/"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+          >
+            Test your own domain
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
-
-        <Link
-          href="/"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-        >
-          Test your own domain
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
       </section>
 
       {/* Top KPI Strip */}

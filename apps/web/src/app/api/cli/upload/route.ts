@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const org = await authenticateCliApiKey(request.headers.get('authorization'));
   if (!org) {
     return NextResponse.json(
-      { error: 'Invalid or missing QuantumTrust API key.', code: 'UNAUTHORIZED' },
+      { error: 'Invalid or missing Pyss API key.', code: 'UNAUTHORIZED' },
       { status: 401 }
     );
   }
