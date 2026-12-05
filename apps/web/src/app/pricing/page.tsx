@@ -13,6 +13,7 @@ export default function PricingPage() {
     {
       name: 'Free',
       price: '$0',
+      inrPrice: '₹0',
       period: '/ month',
       description: 'Live OpenSSL 3.5+ verification for developers and initial PQC baselines.',
       ctaLabel: 'Start free',
@@ -30,6 +31,7 @@ export default function PricingPage() {
     {
       name: 'Pro',
       price: '$99',
+      inrPrice: '₹8,299',
       period: '/ month',
       description:
         'Automated drift monitoring, Slack alerts, and boardroom Audit Packs for B2B SaaS & fintech teams.',
@@ -48,6 +50,7 @@ export default function PricingPage() {
     {
       name: 'Enterprise',
       price: '$349',
+      inrPrice: '₹29,299',
       period: '/ month',
       description:
         'Full fleet coverage and compliance evidence for regulated BFSI, healthcare, and multi-org teams.',
@@ -108,11 +111,16 @@ export default function PricingPage() {
                 ) : null}
               </div>
 
-              <div className="flex items-baseline gap-1">
-                <span className="text-4xl font-bold tracking-tight text-slate-950 tabular-nums dark:text-white">
-                  {tier.price}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-zinc-400">{tier.period}</span>
+              <div className="space-y-1">
+                <div className="flex items-baseline gap-1">
+                  <span className="text-4xl font-bold tracking-tight text-slate-950 tabular-nums dark:text-white">
+                    {tier.price}
+                  </span>
+                  <span className="text-xs text-slate-500 dark:text-zinc-400">{tier.period}</span>
+                </div>
+                <div className="font-mono text-[11px] text-slate-400 dark:text-zinc-500">
+                  {tier.inrPrice} INR {tier.period}
+                </div>
               </div>
 
               <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
@@ -154,13 +162,17 @@ export default function PricingPage() {
               Need an enterprise RFP answered this week?
             </span>
             <h2 className="text-lg font-bold text-slate-950 dark:text-white">
-              1-Week PQC Readiness &amp; Audit Pack Sprint — $975 flat
+              1-Week PQC Readiness &amp; Audit Pack Sprint — $975 flat (₹81,999)
             </h2>
             <p className="max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
               We scan your entire public domain &amp; API fleet, wire zero-source-code CBOM checks
               into your CI pipeline, publish your live Pyss Trust Center, and deliver a boardroom
               PDF Certificate + pre-filled NIST / EU NIS2 / RBI questionnaire pack. Includes 30 days
               of Pro monitoring.
+            </p>
+            <p className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+              Instant checkout via Razorpay · UPI · Google Pay · PhonePe · Cards (Visa / Mastercard
+              / RuPay) · Net Banking
             </p>
           </div>
           <Link

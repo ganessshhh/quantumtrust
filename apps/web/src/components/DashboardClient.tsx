@@ -10,6 +10,7 @@ import {
   Bell,
   Check,
   Copy,
+  CreditCard,
   Download,
   ExternalLink,
   FileSpreadsheet,
@@ -136,12 +137,65 @@ function ScoreSparkline({ points }: { points: DomainHistoryPoint[] }) {
   );
 }
 
+interface RazorpayCheckoutResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayCheckoutOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill?: { name?: string; email?: string };
+  theme?: { color?: string };
+  handler: (response: RazorpayCheckoutResponse) => void;
+  modal?: { ondismiss?: () => void };
+}
+
+interface RazorpayInstance {
+  open: () => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayInstance;
+  }
+}
+
+function loadRazorpayCheckoutScript(): Promise<boolean> {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (window.Razorpay) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export function DashboardClient({
   initialData,
   userEmail,
+  razorpayEnabled = false,
 }: {
   initialData: DashboardWorkspaceData;
   userEmail: string;
+  razorpayEnabled?: boolean;
 }) {
   const router = useRouter();
   const {
@@ -163,6 +217,7 @@ export function DashboardClient({
   const [requestedPlan, setRequestedPlan] = useState<'pro' | 'team' | 'audit_sprint'>('pro');
   const [upgradeNotes, setUpgradeNotes] = useState('');
   const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
+  const [payingRazorpay, setPayingRazorpay] = useState(false);
   const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null);
   const [upgradeError, setUpgradeError] = useState<string | null>(null);
 
@@ -456,6 +511,106 @@ export function DashboardClient({
     setUpgradeError(null);
     setUpgradeMessage(null);
     setUpgradeOpen(true);
+  }
+
+  async function handleRazorpayCheckout() {
+    setUpgradeError(null);
+    setUpgradeMessage(null);
+    setPayingRazorpay(true);
+
+    try {
+      const scriptLoaded = await loadRazorpayCheckoutScript();
+      if (!scriptLoaded || !window.Razorpay) {
+        setUpgradeError('Could not load Razorpay Checkout. Check your connection and try again.');
+        setPayingRazorpay(false);
+        return;
+      }
+
+      const orderRes = await fetch('/api/billing/razorpay/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: requestedPlan }),
+      });
+
+      const orderData = (await orderRes.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        keyId?: string;
+        orderId?: string;
+        amount?: number;
+        currency?: string;
+        planTitle?: string;
+        planDescription?: string;
+        prefill?: { name?: string; email?: string };
+      } | null;
+
+      if (
+        !orderRes.ok ||
+        !orderData?.ok ||
+        !orderData.keyId ||
+        !orderData.orderId ||
+        !orderData.amount
+      ) {
+        setUpgradeError(orderData?.error ?? 'Could not start Razorpay checkout.');
+        setPayingRazorpay(false);
+        return;
+      }
+
+      const checkout = new window.Razorpay({
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency ?? 'INR',
+        name: 'Pyss',
+        description: orderData.planTitle ?? 'Pyss Workspace Upgrade',
+        order_id: orderData.orderId,
+        prefill: orderData.prefill,
+        theme: { color: '#4f46e5' },
+        modal: {
+          ondismiss: () => {
+            setPayingRazorpay(false);
+          },
+        },
+        handler: (response) => {
+          void (async () => {
+            try {
+              const verifyRes = await fetch('/api/billing/razorpay/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(response),
+              });
+              const verifyData = (await verifyRes.json().catch(() => null)) as {
+                ok?: boolean;
+                error?: string;
+                plan?: string;
+              } | null;
+
+              if (!verifyRes.ok || !verifyData?.ok) {
+                setUpgradeError(
+                  verifyData?.error ??
+                    'Payment received, but verification failed. Contact support with your payment ID.'
+                );
+                setPayingRazorpay(false);
+                return;
+              }
+
+              setUpgradeMessage(
+                'Payment verified! Your workspace has been upgraded — refreshing unlocked features…'
+              );
+              setPayingRazorpay(false);
+              router.refresh();
+            } catch {
+              setUpgradeError('Network error while verifying payment.');
+              setPayingRazorpay(false);
+            }
+          })();
+        },
+      });
+
+      checkout.open();
+    } catch {
+      setUpgradeError('Network error while starting checkout.');
+      setPayingRazorpay(false);
+    }
   }
 
   async function handleUpgradeRequest(e: React.FormEvent<HTMLFormElement>) {
@@ -1672,17 +1827,17 @@ export function DashboardClient({
                   {[
                     {
                       id: 'pro' as const,
-                      title: 'Pro — $99 / mo',
+                      title: 'Pro — $99 / mo (₹8,299)',
                       desc: '25 domains, daily/weekly cron, Slack webhooks, Executive PDFs, Public Trust Center',
                     },
                     {
                       id: 'audit_sprint' as const,
-                      title: '1-Week Audit Pack Sprint — $975 flat',
+                      title: '1-Week Audit Pack Sprint — $975 flat (₹81,999)',
                       desc: 'Guided fleet audit, CI CBOM setup, boardroom PDF + 30 days Pro monitoring',
                     },
                     {
                       id: 'team' as const,
-                      title: 'Enterprise — $349 / mo',
+                      title: 'Enterprise — $349 / mo (₹29,299)',
                       desc: '100 domains, custom-domain Trust Center, 12-month audit trail',
                     },
                   ].map((opt) => (
@@ -1738,21 +1893,45 @@ export function DashboardClient({
                 </p>
               ) : null}
 
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <Link
-                  href="/pricing"
-                  className="text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400"
-                >
-                  Compare all features &rarr;
-                </Link>
-                <button
-                  type="submit"
-                  disabled={submittingUpgrade || upgradeMessage !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-                >
-                  {submittingUpgrade ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  Request Activation
-                </button>
+              <div className="space-y-2.5 pt-1">
+                {razorpayEnabled ? (
+                  <button
+                    type="button"
+                    disabled={payingRazorpay || submittingUpgrade || upgradeMessage !== null}
+                    onClick={() => void handleRazorpayCheckout()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                  >
+                    {payingRazorpay ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CreditCard className="h-3.5 w-3.5" />
+                    )}
+                    {payingRazorpay
+                      ? 'Opening Razorpay Checkout…'
+                      : 'Pay Instantly (UPI · GPay · Card · Net Banking)'}
+                  </button>
+                ) : null}
+
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href="/pricing"
+                    className="text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400"
+                  >
+                    Compare all features &rarr;
+                  </Link>
+                  <button
+                    type="submit"
+                    disabled={submittingUpgrade || payingRazorpay || upgradeMessage !== null}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition disabled:opacity-60 ${
+                      razorpayEnabled
+                        ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                        : 'bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400'
+                    }`}
+                  >
+                    {submittingUpgrade ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {razorpayEnabled ? 'Request Invoice Instead' : 'Request Activation'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

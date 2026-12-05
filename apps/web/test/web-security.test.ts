@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { describe, it } from 'node:test';
 import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
 import { buildDriftAlertEmail, validateWebhookUrlSyntax } from '../src/lib/alerts.ts';
@@ -15,6 +16,11 @@ import { hashApiKey, verifyApiKeyHash } from '../src/lib/org-store.ts';
 import { buildExecutivePdfReport, sanitizePdfText } from '../src/lib/pdf-report.ts';
 import { getPlanEntitlements, normalizePlanTier } from '../src/lib/plans.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
+import {
+  getRazorpayPlanAmountPaise,
+  verifyRazorpayPaymentSignature,
+  verifyRazorpayWebhookSignature,
+} from '../src/lib/razorpay.ts';
 import { isValidReportId } from '../src/lib/store.ts';
 import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
 
@@ -350,5 +356,34 @@ describe('Web App Security Controls', () => {
     assert.ok(pdfBytes.byteLength > 1_500, 'Expected non-trivial PDF output');
     const header = Buffer.from(pdfBytes.subarray(0, 5)).toString('ascii');
     assert.equal(header, '%PDF-');
+  });
+
+  it('verifies Razorpay payment and webhook HMAC-SHA256 signatures in constant time', () => {
+    const keySecret = 'rzp_test_secret_1234567890';
+    const orderId = 'order_PyssTest12345';
+    const paymentId = 'pay_PyssTest98765';
+    const validSig = createHmac('sha256', keySecret)
+      .update(`${orderId}|${paymentId}`, 'utf8')
+      .digest('hex');
+
+    assert.equal(verifyRazorpayPaymentSignature(orderId, paymentId, validSig, keySecret), true);
+    assert.equal(verifyRazorpayPaymentSignature(orderId, paymentId, 'deadbeef', keySecret), false);
+    assert.equal(
+      verifyRazorpayPaymentSignature(orderId, 'pay_Tampered99999', validSig, keySecret),
+      false
+    );
+
+    const webhookSecret = 'pyss_whsec_test_987654321';
+    const rawBody = JSON.stringify({ event: 'order.paid', payload: { order: { entity: { id: orderId } } } });
+    const validWebhookSig = createHmac('sha256', webhookSecret).update(rawBody, 'utf8').digest('hex');
+
+    assert.equal(verifyRazorpayWebhookSignature(rawBody, validWebhookSig, webhookSecret), true);
+    assert.equal(verifyRazorpayWebhookSignature(`${rawBody} `, validWebhookSig, webhookSecret), false);
+    assert.equal(verifyRazorpayWebhookSignature(rawBody, null, webhookSecret), false);
+    assert.equal(verifyRazorpayWebhookSignature(rawBody, validWebhookSig, undefined), false);
+
+    assert.equal(getRazorpayPlanAmountPaise('pro'), 829_900);
+    assert.equal(getRazorpayPlanAmountPaise('team'), 2_929_900);
+    assert.equal(getRazorpayPlanAmountPaise('audit_sprint'), 8_199_900);
   });
 });
