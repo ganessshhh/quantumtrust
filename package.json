@@ -17,6 +17,7 @@
     "typecheck": "npm --workspace=packages/pqc-scanner run build && npm --workspace=packages/pqc-scanner run typecheck && npm --workspace=apps/prober run typecheck && npm --workspace=apps/web run typecheck",
     "lint": "eslint . --max-warnings=0",
     "security:check": "node scripts/security-check.mjs",
+    "benchmark": "npm --workspace=packages/pqc-scanner run build && node scripts/run-benchmark.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "check": "npm run security:check && npm run lint && npm run typecheck && npm test && npm run build"
   },

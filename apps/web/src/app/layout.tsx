@@ -33,9 +33,15 @@ export default function RootLayout({
             </Link>
 
             <div className="flex items-center gap-2.5 text-xs">
-              <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 sm:inline-block">
+              <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 md:inline-block">
                 OpenSSL 3.5+ · X25519MLKEM768
               </span>
+              <Link
+                href="/benchmark"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-2xs transition hover:border-indigo-300 hover:bg-slate-50 hover:text-indigo-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500/50 dark:hover:bg-zinc-800 dark:hover:text-indigo-300"
+              >
+                2026 Benchmark
+              </Link>
               <ThemeToggle />
               <Link
                 href="/"

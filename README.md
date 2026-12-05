@@ -34,6 +34,6 @@ npm run dev             # starts QuantumTrust on http://localhost:3000
 * [x] Workspace created & system architecture locked (`docs/ARCHITECTURE.md`)
 * [x] CI/CD security pipeline & pre-commit guardrails configured (`.github/workflows/ci.yml`)
 * [x] Sprint 1: Build `packages/pqc-scanner` + `apps/web` (Free Instant PQC Endpoint Checker)
-* [x] Sprint 2: Supabase persistence + `/api/leads` Audit Pack flow + Dockerized `apps/prober` (ready to deploy via `docs/DEPLOY.md`)
-* [ ] Sprint 3: Validation sprint & first paying RFP/CBOM pilots
+* [x] Sprint 2: Supabase persistence + `/api/leads` Audit Pack flow + Dockerized `apps/prober` + Vercel production deploy + Resend founder alerts
+* [x] Sprint 3: 205-domain empirical benchmark study (`/benchmark`, `docs/BENCHMARK_REPORT.md`) + Founding Pilot outreach & delivery kit (`docs/PILOT_PLAYBOOK.md`)
 * [ ] Sprint 4: Full SaaS dashboard, GitHub Action (`packages/cli`), and Hosted Trust Pages
