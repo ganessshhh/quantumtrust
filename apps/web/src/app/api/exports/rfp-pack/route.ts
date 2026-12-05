@@ -4,8 +4,9 @@ import {
   buildExecutiveSummaryMarkdown,
   buildRfpQuestionnaireCsv,
 } from '@/lib/exports';
-import { getPublicTrustPageData } from '@/lib/org-store';
+import { getDashboardWorkspace, getPublicTrustPageData } from '@/lib/org-store';
 import { getScanReport, isValidReportId } from '@/lib/store';
+import { getAuthenticatedUser } from '@/lib/supabase-ssr';
 import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
 
 export const runtime = 'nodejs';
@@ -14,17 +15,20 @@ export const dynamic = 'force-dynamic';
 const SLUG_REGEX = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 
 function safeFilenameBase(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64) || 'quantumtrust';
+  return (
+    raw
+      .toLowerCase()
+      .replace(/[^a-z0-9.-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64) || 'quantumtrust'
+  );
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const scanId = url.searchParams.get('scanId')?.trim();
   const trustSlug = url.searchParams.get('trustSlug')?.trim().toLowerCase();
+  const scope = url.searchParams.get('scope')?.trim().toLowerCase();
   const format = (url.searchParams.get('format') ?? 'cbom').trim().toLowerCase();
 
   if (format !== 'cbom' && format !== 'csv' && format !== 'md') {
@@ -37,7 +41,20 @@ export async function GET(request: Request): Promise<NextResponse> {
   let subjectName = '';
   let reports: PqcScanReport[] = [];
 
-  if (scanId) {
+  if (scope === 'org') {
+    const user = await getAuthenticatedUser();
+    if (!user || !user.email) {
+      return NextResponse.json({ error: 'Unauthorized.', code: 'UNAUTHORIZED' }, { status: 401 });
+    }
+    const workspace = await getDashboardWorkspace(user.id, user.email);
+    if (!workspace) {
+      return NextResponse.json({ error: 'Workspace not found.', code: 'NOT_FOUND' }, { status: 404 });
+    }
+    subjectName = workspace.organization.name;
+    reports = workspace.domains
+      .map((d) => d.latestScan)
+      .filter((s): s is PqcScanReport => s !== null);
+  } else if (scanId) {
     if (!isValidReportId(scanId)) {
       return NextResponse.json(
         { error: 'Invalid scanId format.', code: 'INVALID_ID' },
@@ -73,14 +90,13 @@ export async function GET(request: Request): Promise<NextResponse> {
       .filter((s): s is PqcScanReport => s !== null);
   } else {
     return NextResponse.json(
-      { error: 'Provide either scanId or trustSlug.', code: 'MISSING_PARAM' },
+      { error: 'Provide scanId, trustSlug, or scope=org.', code: 'MISSING_PARAM' },
       { status: 400 }
     );
   }
 
   const baseName = safeFilenameBase(subjectName);
-  const appBaseUrl =
-    process.env['NEXT_PUBLIC_APP_URL']?.trim() || url.origin;
+  const appBaseUrl = process.env['NEXT_PUBLIC_APP_URL']?.trim() || url.origin;
 
   if (format === 'cbom') {
     const cbom = buildCycloneDxFromScans(subjectName, reports);
