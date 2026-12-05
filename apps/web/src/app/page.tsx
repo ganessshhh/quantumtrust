@@ -1,16 +1,5 @@
 import Link from 'next/link';
-import {
-  Activity,
-  ArrowRight,
-  ArrowUpRight,
-  BarChart3,
-  Cpu,
-  FileCheck2,
-  FileText,
-  LockKeyhole,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { PqcGrade } from '@quantumtrust/pqc-scanner';
 import rawBenchmark from '@/data/benchmark-2026.json';
 import { ScanForm } from '@/components/ScanForm';
@@ -21,55 +10,56 @@ const benchmark = rawBenchmark as unknown as BenchmarkDataset;
 
 export const dynamic = 'force-dynamic';
 
-const METHODOLOGY = [
+const CHECK_ROWS = [
   {
-    index: '01',
-    icon: LockKeyhole,
+    level: 'CRITICAL',
+    levelClass:
+      'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400',
+    title: 'Classical-only TLS',
+    detail: 'Endpoints still stuck on X25519/RSA without hybrid ML-KEM.',
     weight: '45 pts',
-    title: 'Hybrid ML-KEM transport',
-    body: 'Executes live OpenSSL 3.5+ TLS 1.3 handshakes forcing X25519MLKEM768 alongside a classical X25519 baseline.',
   },
   {
-    index: '02',
-    icon: FileCheck2,
-    weight: '20 pts',
-    title: 'Certificate chain budget',
-    body: 'Inspects leaf and intermediate algorithms, expiry windows, and DER chain size against 15 KB PQC handshake limits.',
-  },
-  {
-    index: '03',
-    icon: Cpu,
-    weight: '20 pts',
-    title: 'Edge, HSTS & JWT bloat',
-    body: 'Detects CDN edge termination, checks OIDC/JWKS keys, and models ML-DSA-65 JWT growth vs 4 KB cookie and 8 KB header walls.',
-  },
-  {
-    index: '04',
-    icon: ShieldAlert,
+    level: 'HIGH',
+    levelClass:
+      'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+    title: 'ClientHello drops',
+    detail: 'Firewalls or middleboxes rejecting larger post-quantum handshakes.',
     weight: '15 pts',
-    title: 'Fragmentation resilience',
-    body: 'Measures latency delta and flags firewalls or middleboxes dropping ~1.2 KB multi-packet post-quantum ClientHello handshakes.',
+  },
+  {
+    level: 'MEDIUM',
+    levelClass:
+      'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400',
+    title: 'Cert & JWT size bloat',
+    detail: 'Certificate chains over 14 KB and OIDC tokens that break 4 KB cookies.',
+    weight: '40 pts',
+  },
+  {
+    level: 'INFO',
+    levelClass:
+      'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+    title: 'CDN-only blind spots',
+    detail: 'Flags when your edge supports ML-KEM while your origin is still unverified.',
+    weight: 'Edge vs Origin',
   },
 ];
 
-const WORKFLOW_STEPS = [
+const HOW_STEPS = [
   {
-    step: 'Step 01',
-    icon: ShieldCheck,
-    title: 'Verify live endpoints in 3 seconds',
-    body: 'Run a real dual-handshake TLS 1.3 probe from OpenSSL 3.5+ with zero agents, zero credentials, and zero source code uploaded.',
+    num: '01',
+    title: 'Run a live probe',
+    body: 'Enter any domain. Pyss runs a real OpenSSL 3.5+ handshake in 3 seconds — no agents, no login.',
   },
   {
-    step: 'Step 02',
-    icon: Activity,
-    title: 'Automate daily drift alerts',
-    body: 'Track up to 25–100 production domains on a daily schedule with score sparklines and instant Email, Slack, or Discord regression alerts.',
+    num: '02',
+    title: 'Catch drift automatically',
+    body: 'Schedule daily checks across your domains and get alerted in Email, Slack, or Discord if a grade drops.',
   },
   {
-    step: 'Step 03',
-    icon: FileText,
-    title: 'Ship PDF Audit Packs & Trust Centers',
-    body: 'Export boardroom Executive PDF Certificates, CycloneDX 1.6 CBOMs, pre-filled RFP CSVs, and publish a live /trust/company page.',
+    num: '03',
+    title: 'Hand over clean proof',
+    body: 'Export a PDF certificate, CycloneDX CBOM, or publish a live /trust/company page for security reviews.',
   },
 ];
 
@@ -77,280 +67,357 @@ function gradeBadgeClasses(grade: PqcGrade): string {
   switch (grade) {
     case 'A+':
     case 'A':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
     case 'B':
-      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400';
     case 'C':
-      return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400';
     default:
-      return 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300';
+      return 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400';
   }
 }
 
+function CornerBrackets() {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-1.5 -top-1.5 h-3.5 w-3.5 border-l border-t border-slate-400/50 dark:border-slate-600"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-1.5 -top-1.5 h-3.5 w-3.5 border-r border-t border-slate-400/50 dark:border-slate-600"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-1.5 -left-1.5 h-3.5 w-3.5 border-b border-l border-slate-400/50 dark:border-slate-600"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 border-b border-r border-slate-400/50 dark:border-slate-600"
+      />
+    </>
+  );
+}
+
 export default async function HomePage() {
-  const recentScans = await getRecentScans(8);
+  const recentScans = await getRecentScans(6);
 
   return (
-    <div className="space-y-14">
-      {/* Elevated Architectural Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white px-6 py-10 shadow-xs dark:border-zinc-800 dark:bg-[#111114] sm:px-10 sm:py-14">
-        <div className="bg-grid-subtle pointer-events-none absolute inset-0" aria-hidden="true" />
-
-        <div className="relative max-w-3xl space-y-6">
-          <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-xs font-medium text-slate-700 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span className="font-semibold text-slate-950 dark:text-white">Pyss</span>
-            <span className="text-slate-300 dark:text-zinc-700">·</span>
-            <span>Post-quantum Yardstick for Security Status</span>
+    <div className="space-y-20">
+      {/* HERO: Asymmetric 2-column editorial layout */}
+      <section className="grid items-center gap-12 pt-4 lg:grid-cols-12 lg:gap-10">
+        <div className="space-y-6 lg:col-span-6">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5b73e8] dark:text-[#7c8df0]">
+            Post-quantum Yardstick for Security Status
           </div>
 
-          <h1 className="text-3xl font-bold tracking-[-0.03em] text-slate-950 dark:text-white sm:text-5xl sm:leading-[1.08]">
-            Measure post-quantum readiness with live cryptographic truth.
+          <h1 className="text-4xl font-bold tracking-[-0.035em] text-slate-950 dark:text-white sm:text-5xl sm:leading-[1.06]">
+            See which domains will{' '}
+            <span className="text-[#5b73e8] dark:text-[#7c8df0]">break</span> after quantum.
           </h1>
 
-          <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-zinc-400">
-            Probe any public domain with native OpenSSL 3.5+{' '}
-            <code className="rounded-md border border-slate-200/80 bg-slate-100/80 px-1.5 py-0.5 font-mono text-[13px] text-slate-900 dark:border-zinc-700/80 dark:bg-zinc-800 dark:text-zinc-100">
-              X25519MLKEM768
-            </code>
-            . Catch middlebox ClientHello drops, edge-vs-origin blind spots, and ML-DSA-65 JWT
-            bloat — mapped to NIST IR 8547, EU NIS2/DORA, and India RBI Q-SAFE.
+          <p className="max-w-lg text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+            Pyss probes live TLS 1.3 endpoints for hybrid ML-KEM, catches cert and JWT size bloat,
+            and gives you an audit-ready score from 0 to 100.
           </p>
 
-          <div className="pt-1">
-            <ScanForm />
-          </div>
-        </div>
-
-        {/* Benchmark Evidence Bar inside Hero Footer */}
-        <div className="relative mt-10 grid gap-4 border-t border-slate-200/80 pt-6 dark:border-zinc-800 sm:grid-cols-3 lg:grid-cols-4">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-              2026 Benchmark Fleet
-            </div>
-            <div className="mt-1 text-xl font-bold text-slate-950 tabular-nums dark:text-white">
-              {benchmark.summary.totalDomains} domains
-            </div>
-            <div className="text-xs text-slate-500 dark:text-zinc-400">
-              SaaS, Fintech, Cloud &amp; AI
-            </div>
-          </div>
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-              Edge ML-KEM Adoption
-            </div>
-            <div className="mt-1 text-xl font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-              {benchmark.summary.mlkemAdoptionPct}%
-            </div>
-            <div className="text-xs text-slate-500 dark:text-zinc-400">
-              Negotiating hybrid TLS 1.3
-            </div>
-          </div>
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-              CDN-Only Blind Spot
-            </div>
-            <div className="mt-1 text-xl font-bold text-amber-600 tabular-nums dark:text-amber-400">
-              {benchmark.summary.edgeDependentMlkemPct}%
-            </div>
-            <div className="text-xs text-slate-500 dark:text-zinc-400">
-              {benchmark.summary.classicalOnlyCount} still classical-only
-            </div>
-          </div>
-          <div className="flex items-center sm:col-span-3 lg:col-span-1 lg:justify-end">
+          <div className="flex flex-wrap items-center gap-5 pt-1">
+            <a
+              href="#scan"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#5b73e8] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#4c64da]"
+            >
+              Scan a domain
+              <ArrowRight className="h-4 w-4" />
+            </a>
             <Link
               href="/benchmark"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300"
+              className="text-sm font-medium text-[#5b73e8] transition hover:underline dark:text-[#7c8df0]"
             >
-              <BarChart3 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-              Explore benchmark
-              <ArrowRight className="h-3.5 w-3.5" />
+              2026 benchmark ({benchmark.summary.totalDomains} sites) &rsaquo;
             </Link>
           </div>
         </div>
+
+        {/* Right: Reticle-bracketed live probe terminal preview */}
+        <div className="lg:col-span-6">
+          <div className="relative">
+            <CornerBrackets />
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-[#0f141e] text-slate-200 shadow-lg dark:border-[#1e2636] dark:bg-[#111622]">
+              <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-600/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-600/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-600/80" />
+                <span className="ml-2 font-mono text-[11px] text-slate-400">
+                  pyss — live tls probe
+                </span>
+              </div>
+
+              <div className="space-y-4 p-5 font-mono text-xs leading-relaxed">
+                <div className="space-y-1">
+                  <div>
+                    <span className="text-[#7c8df0]">$</span>{' '}
+                    <span className="text-slate-100">pyss probe api.acme.com</span>
+                  </div>
+                  <div className="text-slate-500">
+                    openssl 3.5.9 · dual handshake · 24 ms
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
+                  <span className="text-slate-400">READINESS SCORE</span>
+                  <span className="font-bold text-emerald-400">96/100</span>
+                  <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-400">
+                    GRADE A+
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto border-y border-white/10 py-3">
+                  <table className="w-full text-left text-[11px]">
+                    <thead>
+                      <tr className="text-slate-500">
+                        <th className="pb-1.5 font-normal">LAYER</th>
+                        <th className="pb-1.5 font-normal">OBSERVED</th>
+                        <th className="pb-1.5 text-right font-normal">STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-slate-300">
+                      <tr>
+                        <td className="py-1">tls 1.3</td>
+                        <td className="py-1 text-slate-100">X25519MLKEM768</td>
+                        <td className="py-1 text-right font-semibold text-emerald-400">PASS</td>
+                      </tr>
+                      <tr>
+                        <td className="py-1">cert chain</td>
+                        <td className="py-1">4.1 KB (ECDSA)</td>
+                        <td className="py-1 text-right font-semibold text-emerald-400">LOW</td>
+                      </tr>
+                      <tr>
+                        <td className="py-1">oidc / jwt</td>
+                        <td className="py-1">RS256 (~4.8 KB PQC)</td>
+                        <td className="py-1 text-right font-semibold text-amber-400">MEDIUM</td>
+                      </tr>
+                      <tr>
+                        <td className="py-1">middlebox</td>
+                        <td className="py-1">+3 ms hybrid delta</td>
+                        <td className="py-1 text-right font-semibold text-emerald-400">PASS</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="text-[11px] text-[#7c8df0]">
+                  &rarr; NIST IR 8547 / FIPS 203 verified · CBOM ready
+                </div>
+              </div>
+            </div>
+          </div>
+          <p className="mt-2.5 text-right font-mono text-[10px] text-slate-400 dark:text-slate-500">
+            Sample probe output
+          </p>
+        </div>
       </section>
 
-      {/* Recent Scans — Clean Data Panel */}
-      {recentScans.length > 0 ? (
-        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111114]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-6 py-4 dark:border-zinc-800">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-                Recent live verifications
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Real-time Pyss measurements across public TLS 1.3 endpoints.
-              </p>
+      <div className="section-divider" />
+
+      {/* 01 / SCAN */}
+      <section id="scan" className="scroll-mt-24 space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5b73e8] dark:text-[#7c8df0]">
+              01 / SCAN
             </div>
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-              {recentScans.length} latest
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200/80 bg-slate-50/70 font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
-                  <th className="px-6 py-2.5 font-medium">Domain</th>
-                  <th className="px-4 py-2.5 font-medium">Grade</th>
-                  <th className="px-4 py-2.5 font-medium">Negotiated Group</th>
-                  <th className="px-4 py-2.5 font-medium">Edge / Origin</th>
-                  <th className="px-4 py-2.5 font-medium">Cert Chain</th>
-                  <th className="px-6 py-2.5 text-right font-medium">Latency</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
-                {recentScans.map((scan) => (
-                  <tr
-                    key={scan.id}
-                    className="group transition hover:bg-slate-50/90 dark:hover:bg-zinc-900/60"
-                  >
-                    <td className="px-6 py-3.5">
-                      <Link
-                        href={`/report/${scan.id}`}
-                        className="inline-flex items-center gap-1 font-mono text-sm font-medium text-slate-900 group-hover:text-indigo-700 dark:text-zinc-100 dark:group-hover:text-indigo-300"
-                      >
-                        <span>{scan.domain}</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-indigo-600 dark:text-zinc-500 dark:group-hover:text-indigo-300" />
-                      </Link>
-                      <div className="font-mono text-[11px] text-slate-400 dark:text-zinc-500">
-                        {scan.tls.resolvedIp ?? 'Unresolved'}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono tabular-nums">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${gradeBadgeClasses(scan.grade)}`}
-                      >
-                        <span>{scan.grade}</span>
-                        <span className="opacity-75">{scan.score}</span>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs">
-                      <span
-                        className={`inline-flex items-center gap-1.5 ${
-                          scan.tls.supportsHybridMlKem
-                            ? 'text-slate-900 dark:text-zinc-200'
-                            : 'text-amber-700 dark:text-amber-300'
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            scan.tls.supportsHybridMlKem ? 'bg-emerald-500' : 'bg-amber-500'
-                          }`}
-                        />
-                        {scan.tls.negotiatedGroup ?? '—'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-zinc-400">
-                      {scan.authEdge.edgeProvider ?? 'Direct origin'}
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-slate-600 tabular-nums dark:text-zinc-400">
-                      {scan.tls.totalCertChainBytes.toLocaleString()} B
-                    </td>
-                    <td className="px-6 py-3.5 text-right font-mono text-xs text-slate-500 tabular-nums dark:text-zinc-400">
-                      {scan.tls.hybridHandshakeMs !== undefined
-                        ? `${scan.tls.hybridHandshakeMs} ms`
-                        : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-
-      {/* Scoring Yardstick — 4-Pillar Divided Panel */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111114]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-6 py-4 dark:border-zinc-800">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              The Pyss 100-point yardstick
+            <h2 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+              Check any public domain now
             </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Deterministic, reproducible scoring across transport, certificates, auth edge, and
-              middlebox fragmentation.
-            </p>
           </div>
-          <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
-            Zero source code uploaded · Pinned-IP SSRF guard
+          <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-slate-600 dark:border-[#1e2636] dark:bg-[#111622] dark:text-slate-400">
+            No account needed
           </span>
         </div>
 
-        <div className="grid divide-y divide-slate-200/80 dark:divide-zinc-800 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-          {METHODOLOGY.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.title} className="space-y-3 p-6">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-indigo-400">
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  <div className="flex items-center gap-2 font-mono text-[11px]">
-                    <span className="text-slate-400 dark:text-zinc-600">{item.index}</span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
-                      {item.weight}
-                    </span>
-                  </div>
-                </div>
-                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
-                  {item.title}
-                </h3>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
-                  {item.body}
-                </p>
-              </div>
-            );
-          })}
+        <div className="relative">
+          <CornerBrackets />
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#1e2636] dark:bg-[#111622] sm:p-6">
+            <ScanForm />
+          </div>
         </div>
       </section>
 
-      {/* Enterprise Workflow Strip */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111114] sm:p-8">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-6 dark:border-zinc-800 sm:flex-row sm:items-end">
-          <div className="space-y-1">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Built for Security &amp; Engineering Teams
-            </span>
-            <h2 className="text-xl font-bold tracking-tight text-slate-950 dark:text-white">
-              From 3-second check to audit-ready enterprise evidence
-            </h2>
+      <div className="section-divider" />
+
+      {/* 02 / WHAT IT FLAGS */}
+      <section className="space-y-5">
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5b73e8] dark:text-[#7c8df0]">
+            02 / WHAT IT FLAGS
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/pricing"
-              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              View pricing ($99/mo Pro)
-            </Link>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-            >
-              Open Workspace
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+            Four checks, one 0–100 score
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Real network handshakes — not guesswork or questionnaires.
+          </p>
         </div>
 
-        <div className="mt-6 grid gap-6 md:grid-cols-3">
-          {WORKFLOW_STEPS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.step} className="space-y-2.5">
-                <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                  <Icon className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                  {item.step}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white divide-y divide-slate-200/80 dark:border-[#1e2636] dark:bg-[#111622] dark:divide-[#1e2636]">
+          {CHECK_ROWS.map((row) => (
+            <div
+              key={row.title}
+              className="flex flex-col justify-between gap-2 px-5 py-4 sm:flex-row sm:items-center"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <span
+                  className={`w-20 rounded border py-0.5 text-center font-mono text-[10px] font-semibold ${row.levelClass}`}
+                >
+                  {row.level}
+                </span>
+                <span className="text-sm font-semibold text-slate-950 dark:text-white">
+                  {row.title}
+                </span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">{row.detail}</span>
+              </div>
+              <span className="shrink-0 font-mono text-[11px] text-slate-400 dark:text-slate-500">
+                {row.weight}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 03 / RECENT LIVE SCANS & BENCHMARK */}
+      {recentScans.length > 0 ? (
+        <>
+          <div className="section-divider" />
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5b73e8] dark:text-[#7c8df0]">
+                  03 / LIVE RESULTS
                 </div>
+                <h2 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+                  Recent scans
+                </h2>
+              </div>
+              <Link
+                href="/benchmark"
+                className="font-mono text-xs text-[#5b73e8] hover:underline dark:text-[#7c8df0]"
+              >
+                2026 study: {benchmark.summary.mlkemAdoptionPct}% ML-KEM across{' '}
+                {benchmark.summary.totalDomains} domains &rsaquo;
+              </Link>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1e2636] dark:bg-[#111622]">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200/80 bg-slate-50/70 font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:border-[#1e2636] dark:bg-[#0d1117]/60 dark:text-slate-400">
+                      <th className="px-5 py-2.5 font-medium">Domain</th>
+                      <th className="px-4 py-2.5 font-medium">Grade</th>
+                      <th className="px-4 py-2.5 font-medium">Key Exchange</th>
+                      <th className="px-4 py-2.5 font-medium">Edge</th>
+                      <th className="px-5 py-2.5 text-right font-medium">Latency</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-[#1e2636]">
+                    {recentScans.map((scan) => (
+                      <tr
+                        key={scan.id}
+                        className="group transition hover:bg-slate-50/80 dark:hover:bg-white/[0.02]"
+                      >
+                        <td className="px-5 py-3">
+                          <Link
+                            href={`/report/${scan.id}`}
+                            className="inline-flex items-center gap-1 font-mono font-medium text-slate-900 group-hover:text-[#5b73e8] dark:text-slate-100 dark:group-hover:text-[#7c8df0]"
+                          >
+                            {scan.domain}
+                            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 font-mono tabular-nums">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${gradeBadgeClasses(scan.grade)}`}
+                          >
+                            {scan.grade} · {scan.score}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
+                          {scan.tls.negotiatedGroup ?? 'Classical'}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
+                          {scan.authEdge.edgeProvider ?? 'Direct origin'}
+                        </td>
+                        <td className="px-5 py-3 text-right font-mono text-slate-500 tabular-nums dark:text-slate-400">
+                          {scan.tls.hybridHandshakeMs !== undefined
+                            ? `${scan.tls.hybridHandshakeMs} ms`
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      <div className="section-divider" />
+
+      {/* 04 / HOW IT WORKS */}
+      <section className="space-y-5">
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#5b73e8] dark:text-[#7c8df0]">
+            04 / HOW IT WORKS
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+            From one scan to ongoing monitoring
+          </h2>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white divide-y divide-slate-200/80 dark:border-[#1e2636] dark:bg-[#111622] dark:divide-[#1e2636]">
+          {HOW_STEPS.map((item) => (
+            <div key={item.num} className="flex items-start gap-4 px-5 py-4">
+              <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#5b73e8]/40 bg-[#5b73e8]/10 font-mono text-[11px] font-semibold text-[#5b73e8] dark:text-[#7c8df0]">
+                {item.num}
+              </span>
+              <div className="space-y-0.5">
                 <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
                   {item.title}
                 </h3>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   {item.body}
                 </p>
               </div>
-            );
-          })}
+            </div>
+          ))}
+        </div>
+
+        {/* Clean closing CTA */}
+        <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white px-6 py-5 dark:border-[#1e2636] dark:bg-[#111622] sm:flex-row sm:items-center">
+          <div>
+            <h3 className="text-base font-bold text-slate-950 dark:text-white">
+              Free to start. Upgrade only when you need monitoring.
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              Pro starts at $99/mo (₹8,299) with daily alerts, PDF reports, and a live Trust Page.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <Link
+              href="/pricing"
+              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#1e2636] dark:text-slate-200 dark:hover:bg-white/5"
+            >
+              Compare plans
+            </Link>
+            <Link
+              href="/dashboard"
+              className="rounded-lg bg-[#5b73e8] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#4c64da]"
+            >
+              Open dashboard
+            </Link>
+          </div>
         </div>
       </section>
     </div>

@@ -10,7 +10,6 @@ import {
   Bell,
   Check,
   Copy,
-  CreditCard,
   Download,
   ExternalLink,
   FileSpreadsheet,
@@ -27,7 +26,6 @@ import {
   Sparkles,
   Terminal,
   Trash2,
-  X,
 } from 'lucide-react';
 import type { PqcGrade, ScanRecommendation } from '@quantumtrust/pqc-scanner';
 import type { DashboardWorkspaceData, DomainHistoryPoint } from '@/lib/org-store';
@@ -137,65 +135,12 @@ function ScoreSparkline({ points }: { points: DomainHistoryPoint[] }) {
   );
 }
 
-interface RazorpayCheckoutResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}
-
-interface RazorpayCheckoutOptions {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  prefill?: { name?: string; email?: string };
-  theme?: { color?: string };
-  handler: (response: RazorpayCheckoutResponse) => void;
-  modal?: { ondismiss?: () => void };
-}
-
-interface RazorpayInstance {
-  open: () => void;
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayInstance;
-  }
-}
-
-function loadRazorpayCheckoutScript(): Promise<boolean> {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-  if (window.Razorpay) return Promise.resolve(true);
-
-  return new Promise((resolve) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
-    );
-    if (existing) {
-      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
-      existing.addEventListener('error', () => resolve(false), { once: true });
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 export function DashboardClient({
   initialData,
   userEmail,
-  razorpayEnabled = false,
 }: {
   initialData: DashboardWorkspaceData;
   userEmail: string;
-  razorpayEnabled?: boolean;
 }) {
   const router = useRouter();
   const {
@@ -211,17 +156,6 @@ export function DashboardClient({
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
 
-  // Upgrade modal controls
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
-  const [requestedPlan, setRequestedPlan] = useState<'pro' | 'team' | 'audit_sprint'>('pro');
-  const [checkoutCurrency, setCheckoutCurrency] = useState<'INR' | 'USD'>('INR');
-  const [upgradeNotes, setUpgradeNotes] = useState('');
-  const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
-  const [payingRazorpay, setPayingRazorpay] = useState(false);
-  const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null);
-  const [upgradeError, setUpgradeError] = useState<string | null>(null);
-
   const isFreePlan = entitlements.tier === 'free';
   const domainCapReached = domains.length >= entitlements.maxDomains;
 
@@ -233,6 +167,8 @@ export function DashboardClient({
   const [addingDomain, setAddingDomain] = useState(false);
   const [rescanningId, setRescanningId] = useState<string | null>(null);
   const [updatingFreqId, setUpdatingFreqId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [rescanAllProgress, setRescanAllProgress] = useState<string | null>(null);
   const [domainError, setDomainError] = useState<string | null>(null);
 
@@ -390,12 +326,22 @@ export function DashboardClient({
 
   async function handleDeleteDomain(id: string) {
     setDomainError(null);
-    await fetch('/api/org/domains', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    router.refresh();
+    setDeletingId(id);
+    try {
+      const res = await fetch('/api/org/domains', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setDomainError(data?.error ?? 'Could not remove domain.');
+      }
+      setConfirmDeleteId(null);
+      router.refresh();
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   async function handleFrequencyChange(id: string, monitorFrequency: 'daily' | 'weekly' | 'manual') {
@@ -507,141 +453,9 @@ export function DashboardClient({
     );
   }
 
-  function openUpgradeModal(reason?: string) {
-    setUpgradeReason(reason ?? null);
-    setUpgradeError(null);
-    setUpgradeMessage(null);
-    setUpgradeOpen(true);
-  }
-
-  async function handleRazorpayCheckout() {
-    setUpgradeError(null);
-    setUpgradeMessage(null);
-    setPayingRazorpay(true);
-
-    try {
-      const scriptLoaded = await loadRazorpayCheckoutScript();
-      if (!scriptLoaded || !window.Razorpay) {
-        setUpgradeError('Could not load Razorpay Checkout. Check your connection and try again.');
-        setPayingRazorpay(false);
-        return;
-      }
-
-      const orderRes = await fetch('/api/billing/razorpay/order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: requestedPlan, currency: checkoutCurrency }),
-      });
-
-      const orderData = (await orderRes.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: string;
-        keyId?: string;
-        orderId?: string;
-        amount?: number;
-        currency?: string;
-        planTitle?: string;
-        planDescription?: string;
-        prefill?: { name?: string; email?: string };
-      } | null;
-
-      if (
-        !orderRes.ok ||
-        !orderData?.ok ||
-        !orderData.keyId ||
-        !orderData.orderId ||
-        !orderData.amount
-      ) {
-        setUpgradeError(orderData?.error ?? 'Could not start Razorpay checkout.');
-        setPayingRazorpay(false);
-        return;
-      }
-
-      const checkout = new window.Razorpay({
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency ?? 'INR',
-        name: 'Pyss',
-        description: orderData.planTitle ?? 'Pyss Workspace Upgrade',
-        order_id: orderData.orderId,
-        prefill: orderData.prefill,
-        theme: { color: '#4f46e5' },
-        modal: {
-          ondismiss: () => {
-            setPayingRazorpay(false);
-          },
-        },
-        handler: (response) => {
-          void (async () => {
-            try {
-              const verifyRes = await fetch('/api/billing/razorpay/verify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(response),
-              });
-              const verifyData = (await verifyRes.json().catch(() => null)) as {
-                ok?: boolean;
-                error?: string;
-                plan?: string;
-              } | null;
-
-              if (!verifyRes.ok || !verifyData?.ok) {
-                setUpgradeError(
-                  verifyData?.error ??
-                    'Payment received, but verification failed. Contact support with your payment ID.'
-                );
-                setPayingRazorpay(false);
-                return;
-              }
-
-              setUpgradeMessage(
-                'Payment verified! Your workspace has been upgraded — refreshing unlocked features…'
-              );
-              setPayingRazorpay(false);
-              router.refresh();
-            } catch {
-              setUpgradeError('Network error while verifying payment.');
-              setPayingRazorpay(false);
-            }
-          })();
-        },
-      });
-
-      checkout.open();
-    } catch {
-      setUpgradeError('Network error while starting checkout.');
-      setPayingRazorpay(false);
-    }
-  }
-
-  async function handleUpgradeRequest(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setUpgradeError(null);
-    setUpgradeMessage(null);
-    setSubmittingUpgrade(true);
-    try {
-      const res = await fetch('/api/org/upgrade-request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          requestedPlan,
-          notes: upgradeNotes.trim() || undefined,
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-      if (!res.ok || !data?.ok) {
-        setUpgradeError(data?.error ?? 'Could not submit upgrade request.');
-        setSubmittingUpgrade(false);
-        return;
-      }
-      setUpgradeMessage(
-        'Request received! We have emailed our team and will activate Pro on your workspace shortly.'
-      );
-      setSubmittingUpgrade(false);
-    } catch {
-      setUpgradeError('Network error while submitting upgrade request.');
-      setSubmittingUpgrade(false);
-    }
+  function openUpgradeModal(_reason?: string) {
+    void _reason;
+    router.push('/pricing');
   }
 
   async function handleSaveTrustPage(e: React.FormEvent<HTMLFormElement>) {
@@ -1097,14 +911,39 @@ export function DashboardClient({
                               />
                               Rescan
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteDomain(item.id)}
-                              aria-label={`Remove ${item.domain}`}
-                              className="rounded-md border border-slate-200 p-1 text-slate-400 transition hover:border-rose-200 hover:text-rose-600 dark:border-zinc-800 dark:hover:border-rose-500/30 dark:hover:text-rose-400"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            {confirmDeleteId === item.id ? (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[11px]">
+                                <span className="font-medium text-rose-700 dark:text-rose-300">
+                                  Remove?
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={deletingId === item.id}
+                                  onClick={() => void handleDeleteDomain(item.id)}
+                                  className="rounded bg-rose-600 px-1.5 py-0.5 font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                                >
+                                  {deletingId === item.id ? '…' : 'Yes'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingId === item.id}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="rounded px-1.5 py-0.5 font-medium text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"
+                                >
+                                  Cancel
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(item.id)}
+                                aria-label={`Remove ${item.domain}`}
+                                title={`Remove ${item.domain}`}
+                                className="rounded-md border border-slate-200 p-1 text-slate-400 transition hover:border-rose-200 hover:text-rose-600 dark:border-zinc-800 dark:hover:border-rose-500/30 dark:hover:text-rose-400"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1781,204 +1620,6 @@ export function DashboardClient({
               </button>
             </div>
           </form>
-        </div>
-      ) : null}
-
-      {/* Upgrade to Pro Modal */}
-      {upgradeOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="upgrade-modal-title"
-        >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-[#111114]">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                <h2
-                  id="upgrade-modal-title"
-                  className="text-sm font-semibold text-slate-950 dark:text-white"
-                >
-                  Upgrade Workspace Plan
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setUpgradeOpen(false)}
-                aria-label="Close upgrade dialog"
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpgradeRequest} className="space-y-4 p-6">
-              {upgradeReason ? (
-                <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
-                  {upgradeReason}
-                </p>
-              ) : null}
-
-              <div className="space-y-1.5">
-                <span className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
-                  Billing currency
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutCurrency('INR')}
-                    className={`rounded-lg border px-3 py-2 text-left text-[11px] transition ${
-                      checkoutCurrency === 'INR'
-                        ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-200'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-zinc-800 dark:text-zinc-400'
-                    }`}
-                  >
-                    <strong className="block font-semibold">INR (₹)</strong>
-                    <span className="text-[10px] opacity-80">UPI · GPay · Net Banking</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutCurrency('USD')}
-                    className={`rounded-lg border px-3 py-2 text-left text-[11px] transition ${
-                      checkoutCurrency === 'USD'
-                        ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-200'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-zinc-800 dark:text-zinc-400'
-                    }`}
-                  >
-                    <strong className="block font-semibold">USD ($)</strong>
-                    <span className="text-[10px] opacity-80">International Cards</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
-                  Select plan
-                </label>
-                <div className="grid gap-2">
-                  {[
-                    {
-                      id: 'pro' as const,
-                      title:
-                        checkoutCurrency === 'USD'
-                          ? 'Pro — $99 / mo'
-                          : 'Pro — ₹8,299 / mo ($99)',
-                      desc: '25 domains, daily/weekly cron, Slack webhooks, Executive PDFs, Public Trust Center',
-                    },
-                    {
-                      id: 'audit_sprint' as const,
-                      title:
-                        checkoutCurrency === 'USD'
-                          ? '1-Week Audit Pack Sprint — $975 flat'
-                          : '1-Week Audit Pack Sprint — ₹81,999 flat ($975)',
-                      desc: 'Guided fleet audit, CI CBOM setup, boardroom PDF + 30 days Pro monitoring',
-                    },
-                    {
-                      id: 'team' as const,
-                      title:
-                        checkoutCurrency === 'USD'
-                          ? 'Enterprise — $349 / mo'
-                          : 'Enterprise — ₹29,299 / mo ($349)',
-                      desc: '100 domains, custom-domain Trust Center, 12-month audit trail',
-                    },
-                  ].map((opt) => (
-                    <label
-                      key={opt.id}
-                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-xs transition ${
-                        requestedPlan === opt.id
-                          ? 'border-indigo-600 bg-indigo-50/60 dark:border-indigo-400 dark:bg-indigo-500/10'
-                          : 'border-slate-200 hover:border-slate-300 dark:border-zinc-800 dark:hover:border-zinc-700'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="requestedPlan"
-                        checked={requestedPlan === opt.id}
-                        onChange={() => setRequestedPlan(opt.id)}
-                        className="mt-0.5 accent-indigo-600"
-                      />
-                      <span>
-                        <strong className="block text-slate-900 dark:text-zinc-100">
-                          {opt.title}
-                        </strong>
-                        <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                          {opt.desc}
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
-                  Notes or procurement deadline (optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={upgradeNotes}
-                  onChange={(e) => setUpgradeNotes(e.target.value)}
-                  placeholder="e.g., Need Trust Center & PDF pack ready for bank RFP next week"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
-                />
-              </div>
-
-              {upgradeError ? (
-                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                  {upgradeError}
-                </p>
-              ) : null}
-              {upgradeMessage ? (
-                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                  {upgradeMessage}
-                </p>
-              ) : null}
-
-              <div className="space-y-2.5 pt-1">
-                {razorpayEnabled ? (
-                  <button
-                    type="button"
-                    disabled={payingRazorpay || submittingUpgrade || upgradeMessage !== null}
-                    onClick={() => void handleRazorpayCheckout()}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-                  >
-                    {payingRazorpay ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <CreditCard className="h-3.5 w-3.5" />
-                    )}
-                    {payingRazorpay
-                      ? 'Opening Razorpay Checkout…'
-                      : checkoutCurrency === 'USD'
-                        ? 'Pay in USD (International Cards)'
-                        : 'Pay in INR (UPI · GPay · Card · Net Banking)'}
-                  </button>
-                ) : null}
-
-                <div className="flex items-center justify-between gap-2">
-                  <Link
-                    href="/pricing"
-                    className="text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400"
-                  >
-                    Compare all features &rarr;
-                  </Link>
-                  <button
-                    type="submit"
-                    disabled={submittingUpgrade || payingRazorpay || upgradeMessage !== null}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition disabled:opacity-60 ${
-                      razorpayEnabled
-                        ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800'
-                        : 'bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400'
-                    }`}
-                  >
-                    {submittingUpgrade ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                    {razorpayEnabled ? 'Request Invoice Instead' : 'Request Activation'}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
         </div>
       ) : null}
     </div>

@@ -8,6 +8,7 @@ import { Loader2, LockKeyhole, Mail } from 'lucide-react';
 interface AuthFormProps {
   supabaseUrl: string | null;
   supabaseAnonKey: string | null;
+  nextPath?: string;
 }
 
 function GitHubIcon() {
@@ -45,7 +46,11 @@ function GoogleIcon() {
   );
 }
 
-export function AuthForm({ supabaseUrl, supabaseAnonKey }: AuthFormProps) {
+export function AuthForm({
+  supabaseUrl,
+  supabaseAnonKey,
+  nextPath = '/dashboard',
+}: AuthFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
@@ -76,7 +81,7 @@ export function AuthForm({ supabaseUrl, supabaseAnonKey }: AuthFormProps) {
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
         },
       });
       if (oauthErr) {
@@ -106,14 +111,14 @@ export function AuthForm({ supabaseUrl, supabaseAnonKey }: AuthFormProps) {
           setLoading(false);
           return;
         }
-        router.push('/dashboard');
+        router.push(nextPath);
         router.refresh();
       } else {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
           },
         });
         if (signUpError) {
@@ -122,7 +127,7 @@ export function AuthForm({ supabaseUrl, supabaseAnonKey }: AuthFormProps) {
           return;
         }
         if (data.session) {
-          router.push('/dashboard');
+          router.push(nextPath);
           router.refresh();
         } else {
           setMessage(
