@@ -170,13 +170,13 @@ describe('Web App Security Controls', () => {
         scanId: '550e8400-e29b-41d4-a716-446655440000',
         createdAt: '2026-12-04T00:00:00Z',
       },
-      'https://quantumtrust.vercel.app'
+      'https://pyss.site'
     );
 
     assert.equal(escapeHtml('<script>').includes('<script>'), false);
     assert.equal(email.html.includes('<img '), false);
     assert.equal(email.html.includes('&lt;img '), true);
-    assert.equal(email.html.includes('https://quantumtrust.vercel.app/report/550e8400-e29b-41d4-a716-446655440000'), true);
+    assert.equal(email.html.includes('https://pyss.site/report/550e8400-e29b-41d4-a716-446655440000'), true);
   });
 
   it('neutralizes CSV formula injection payloads and verifies SHA-256 CLI API key hashes', () => {
@@ -277,7 +277,7 @@ describe('Web App Security Controls', () => {
           },
         ],
       },
-      'https://quantumtrust.vercel.app'
+      'https://pyss.site'
     );
     assert.equal(email.html.includes('<script>'), false);
     assert.equal(email.html.includes('<img '), false);
@@ -343,8 +343,8 @@ describe('Web App Security Controls', () => {
     const pdfBytes = await buildExecutivePdfReport({
       subjectName: 'Acme Fintech — Global™',
       reports: [report],
-      appBaseUrl: 'https://quantumtrust.vercel.app',
-      verificationUrl: 'https://quantumtrust.vercel.app/trust/acme-fintech',
+      appBaseUrl: 'https://pyss.site',
+      verificationUrl: 'https://pyss.site/trust/acme-fintech',
     });
 
     assert.ok(pdfBytes.byteLength > 1_500, 'Expected non-trivial PDF output');

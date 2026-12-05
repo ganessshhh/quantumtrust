@@ -105,4 +105,4 @@
 
 - Every domain was probed once via QuantumTrust's SSRF-hardened `@quantumtrust/pqc-scanner` (Node 24 / OpenSSL 3.5.8) using strictly verified TLS handshakes (`rejectUnauthorized: true`) and read-only `HEAD /` + public `/.well-known/*` checks.
 - No private infrastructure, authentication credentials, or source code were accessed.
-- Run a live check on your own domain at **https://quantumtrust.vercel.app**.
+- Run a live check on your own domain at **https://pyss.site**.
