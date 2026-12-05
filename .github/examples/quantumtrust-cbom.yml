@@ -1,0 +1,42 @@
+# Drop this workflow into your repository at .github/workflows/quantumtrust-pqc.yml
+# Your source code NEVER leaves GitHub Actions — only the sanitized CycloneDX 1.6 CBOM
+# and schema-lint summary JSON are uploaded to your QuantumTrust workspace.
+
+name: QuantumTrust PQC CBOM & Schema Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1' # Weekly Monday check
+
+permissions:
+  contents: read
+
+jobs:
+  pqc-cbom-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run local CycloneDX 1.6 CBOM & PQC Schema Linter
+        env:
+          QUANTUMTRUST_API_KEY: ${{ secrets.QUANTUMTRUST_API_KEY }}
+          QUANTUMTRUST_API_URL: https://quantumtrust.vercel.app
+        run: |
+          npx @quantumtrust/cli scan . \
+            --out quantumtrust-cbom.json \
+            --upload
+
+      - name: Archive CycloneDX CBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantumtrust-cbom
+          path: quantumtrust-cbom.json

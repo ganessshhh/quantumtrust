@@ -42,6 +42,12 @@ export default function RootLayout({
               >
                 2026 Benchmark
               </Link>
+              <Link
+                href="/dashboard"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"
+              >
+                Dashboard
+              </Link>
               <ThemeToggle />
               <Link
                 href="/"

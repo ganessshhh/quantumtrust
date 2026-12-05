@@ -30,6 +30,7 @@ const SECRET_PATTERNS = [
   { name: 'Stripe Secret Key', regex: /\bsk_(live|test)_[0-9a-zA-Z]{24,}\b/g },
   { name: 'Supabase Secret Key', regex: /\bsb_secret_[A-Za-z0-9_-]{16,}\b/g },
   { name: 'Resend API Key', regex: /\bre_[A-Za-z0-9_]{20,}\b/g },
+  { name: 'QuantumTrust Org CLI API Key', regex: /\bqt_live_[a-f0-9]{32,}\b/g },
   { name: 'Hardcoded Supabase Service Role JWT', regex: /SUPABASE_SERVICE_ROLE_KEY\s*=\s*['"]?eyJ[A-Za-z0-9_-]{20,}/g },
 ];
 

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { buildCycloneDxFromScans, sanitizeCsvCell } from '../src/lib/exports.ts';
 import { LeadRequestSchema } from '../src/lib/lead-schema.ts';
 import { buildFounderAlertEmail, escapeHtml } from '../src/lib/notify.ts';
+import { hashApiKey, verifyApiKeyHash } from '../src/lib/org-store.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import { isValidReportId } from '../src/lib/store.ts';
 import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
@@ -125,5 +127,23 @@ describe('Web App Security Controls', () => {
     assert.equal(email.html.includes('<img '), false);
     assert.equal(email.html.includes('&lt;img '), true);
     assert.equal(email.html.includes('https://quantumtrust.vercel.app/report/550e8400-e29b-41d4-a716-446655440000'), true);
+  });
+
+  it('neutralizes CSV formula injection payloads and verifies SHA-256 CLI API key hashes', () => {
+    assert.equal(sanitizeCsvCell('=CMD|\' /C calc\'!A0'), '"\'=CMD|\' /C calc\'!A0"');
+    assert.equal(sanitizeCsvCell('+1+1'), '"\'+1+1"');
+    assert.equal(sanitizeCsvCell('-2+3'), '"\'-2+3"');
+    assert.equal(sanitizeCsvCell('@SUM(1,2)'), '"\'@SUM(1,2)"');
+    assert.equal(sanitizeCsvCell('Normal "quoted" text'), '"Normal ""quoted"" text"');
+
+    const cbom = buildCycloneDxFromScans('example.com', []);
+    assert.equal(cbom['bomFormat'], 'CycloneDX');
+    assert.equal(cbom['specVersion'], '1.6');
+
+    const sampleKey = ['qt', 'live', '0123456789abcdef0123456789abcdef0123456789abcdef'].join('_');
+    const hash = hashApiKey(sampleKey);
+    assert.equal(hash.length, 64);
+    assert.equal(verifyApiKeyHash(sampleKey, hash), true);
+    assert.equal(verifyApiKeyHash('qt_live_wrong_key', hash), false);
   });
 });

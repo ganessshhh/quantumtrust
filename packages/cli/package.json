@@ -2,5 +2,26 @@
   "name": "@quantumtrust/cli",
   "version": "0.1.0",
   "private": true,
-  "description": "Phase 2 open-source CLI & GitHub Action for local CycloneDX CBOM + PQC schema linting (customer code never leaves GitHub)"
+  "type": "module",
+  "description": "Open-source CLI & GitHub Action for local CycloneDX 1.6 CBOM generation and PQC schema/config linting (customer source code never leaves GitHub).",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "quantumtrust": "./dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "npm run build && tsc -p tsconfig.test.json --noEmit",
+    "test": "npm run build && node --test test/cli.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.3"
+  }
 }
