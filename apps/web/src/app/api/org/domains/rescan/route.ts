@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { TargetValidationError } from '@quantumtrust/pqc-scanner';
+import { runMonitoredDomainScan } from '@/lib/monitor-runner';
 import { getOrCreateOrganizationForUser } from '@/lib/org-store';
-import { executeScan } from '@/lib/prober-client';
 import { extractClientKey, scanRateLimiter } from '@/lib/rate-limit';
-import { isValidReportId, saveScanReport } from '@/lib/store';
+import { isValidReportId } from '@/lib/store';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { getAuthenticatedUser } from '@/lib/supabase-ssr';
 
@@ -45,7 +45,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const { data: row } = await admin
     .from('org_domains')
-    .select('id,domain')
+    .select('id,domain,last_scan_id')
     .eq('id', parsed.data.id)
     .eq('org_id', org.id)
     .maybeSingle();
@@ -55,16 +55,23 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const { report, proberRegion } = await executeScan(row.domain);
-    await saveScanReport(report, proberRegion);
+    const result = await runMonitoredDomainScan({
+      orgId: org.id,
+      organizationName: org.name,
+      fallbackAlertEmail: user.email,
+      domainRowId: row.id as string,
+      domain: row.domain,
+      previousScanId: (row.last_scan_id as string | null) ?? null,
+      requestOrigin: new URL(request.url).origin,
+    });
 
-    await admin
-      .from('org_domains')
-      .update({ last_scan_id: report.id })
-      .eq('id', row.id)
-      .eq('org_id', org.id);
-
-    return NextResponse.json({ ok: true, report });
+    return NextResponse.json({
+      ok: true,
+      report: result.report,
+      drifts: result.drifts,
+      notifiedEmail: result.notifiedEmail,
+      notifiedWebhook: result.notifiedWebhook,
+    });
   } catch (err: unknown) {
     if (err instanceof TargetValidationError) {
       return NextResponse.json({ error: err.message }, { status: 400 });
