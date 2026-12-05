@@ -215,6 +215,7 @@ export function DashboardClient({
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
   const [requestedPlan, setRequestedPlan] = useState<'pro' | 'team' | 'audit_sprint'>('pro');
+  const [checkoutCurrency, setCheckoutCurrency] = useState<'INR' | 'USD'>('INR');
   const [upgradeNotes, setUpgradeNotes] = useState('');
   const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
   const [payingRazorpay, setPayingRazorpay] = useState(false);
@@ -529,7 +530,7 @@ export function DashboardClient({
       const orderRes = await fetch('/api/billing/razorpay/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: requestedPlan }),
+        body: JSON.stringify({ plan: requestedPlan, currency: checkoutCurrency }),
       });
 
       const orderData = (await orderRes.json().catch(() => null)) as {
@@ -1819,6 +1820,38 @@ export function DashboardClient({
                 </p>
               ) : null}
 
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  Billing currency
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutCurrency('INR')}
+                    className={`rounded-lg border px-3 py-2 text-left text-[11px] transition ${
+                      checkoutCurrency === 'INR'
+                        ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-200'
+                        : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-zinc-800 dark:text-zinc-400'
+                    }`}
+                  >
+                    <strong className="block font-semibold">INR (₹)</strong>
+                    <span className="text-[10px] opacity-80">UPI · GPay · Net Banking</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutCurrency('USD')}
+                    className={`rounded-lg border px-3 py-2 text-left text-[11px] transition ${
+                      checkoutCurrency === 'USD'
+                        ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 dark:border-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-200'
+                        : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-zinc-800 dark:text-zinc-400'
+                    }`}
+                  >
+                    <strong className="block font-semibold">USD ($)</strong>
+                    <span className="text-[10px] opacity-80">International Cards</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
                   Select plan
@@ -1827,17 +1860,26 @@ export function DashboardClient({
                   {[
                     {
                       id: 'pro' as const,
-                      title: 'Pro — $99 / mo (₹8,299)',
+                      title:
+                        checkoutCurrency === 'USD'
+                          ? 'Pro — $99 / mo'
+                          : 'Pro — ₹8,299 / mo ($99)',
                       desc: '25 domains, daily/weekly cron, Slack webhooks, Executive PDFs, Public Trust Center',
                     },
                     {
                       id: 'audit_sprint' as const,
-                      title: '1-Week Audit Pack Sprint — $975 flat (₹81,999)',
+                      title:
+                        checkoutCurrency === 'USD'
+                          ? '1-Week Audit Pack Sprint — $975 flat'
+                          : '1-Week Audit Pack Sprint — ₹81,999 flat ($975)',
                       desc: 'Guided fleet audit, CI CBOM setup, boardroom PDF + 30 days Pro monitoring',
                     },
                     {
                       id: 'team' as const,
-                      title: 'Enterprise — $349 / mo (₹29,299)',
+                      title:
+                        checkoutCurrency === 'USD'
+                          ? 'Enterprise — $349 / mo'
+                          : 'Enterprise — ₹29,299 / mo ($349)',
                       desc: '100 domains, custom-domain Trust Center, 12-month audit trail',
                     },
                   ].map((opt) => (
@@ -1908,7 +1950,9 @@ export function DashboardClient({
                     )}
                     {payingRazorpay
                       ? 'Opening Razorpay Checkout…'
-                      : 'Pay Instantly (UPI · GPay · Card · Net Banking)'}
+                      : checkoutCurrency === 'USD'
+                        ? 'Pay in USD (International Cards)'
+                        : 'Pay in INR (UPI · GPay · Card · Net Banking)'}
                   </button>
                 ) : null}
 

@@ -6,6 +6,7 @@ const RAZORPAY_API_BASE = 'https://api.razorpay.com/v1';
 const RAZORPAY_TIMEOUT_MS = 10_000;
 
 export type CheckoutPlanId = 'pro' | 'team' | 'audit_sprint';
+export type CheckoutCurrency = 'INR' | 'USD';
 
 export interface BillingPlanConfig {
   id: CheckoutPlanId;
@@ -15,7 +16,9 @@ export interface BillingPlanConfig {
   usdLabel: string;
   inrLabel: string;
   defaultAmountPaise: number;
+  defaultAmountUsdCents: number;
   envOverrideKey: string;
+  envUsdOverrideKey: string;
 }
 
 export const RAZORPAY_PLANS: Record<CheckoutPlanId, BillingPlanConfig> = {
@@ -27,7 +30,9 @@ export const RAZORPAY_PLANS: Record<CheckoutPlanId, BillingPlanConfig> = {
     usdLabel: '$99 / mo',
     inrLabel: '₹8,299 / mo',
     defaultAmountPaise: 829_900, // ₹8,299.00
+    defaultAmountUsdCents: 9_900, // $99.00
     envOverrideKey: 'RAZORPAY_PRO_AMOUNT_PAISE',
+    envUsdOverrideKey: 'RAZORPAY_PRO_AMOUNT_USD_CENTS',
   },
   team: {
     id: 'team',
@@ -37,7 +42,9 @@ export const RAZORPAY_PLANS: Record<CheckoutPlanId, BillingPlanConfig> = {
     usdLabel: '$349 / mo',
     inrLabel: '₹29,299 / mo',
     defaultAmountPaise: 2_929_900, // ₹29,299.00
+    defaultAmountUsdCents: 34_900, // $349.00
     envOverrideKey: 'RAZORPAY_ENTERPRISE_AMOUNT_PAISE',
+    envUsdOverrideKey: 'RAZORPAY_ENTERPRISE_AMOUNT_USD_CENTS',
   },
   audit_sprint: {
     id: 'audit_sprint',
@@ -47,23 +54,34 @@ export const RAZORPAY_PLANS: Record<CheckoutPlanId, BillingPlanConfig> = {
     usdLabel: '$975 flat',
     inrLabel: '₹81,999 flat',
     defaultAmountPaise: 8_199_900, // ₹81,999.00
+    defaultAmountUsdCents: 97_500, // $975.00
     envOverrideKey: 'RAZORPAY_SPRINT_AMOUNT_PAISE',
+    envUsdOverrideKey: 'RAZORPAY_SPRINT_AMOUNT_USD_CENTS',
   },
 };
 
 export const RAZORPAY_ORDER_ID_REGEX = /^order_[A-Za-z0-9]{10,40}$/;
 export const RAZORPAY_PAYMENT_ID_REGEX = /^pay_[A-Za-z0-9]{10,40}$/;
 
-export function getRazorpayPlanAmountPaise(planId: CheckoutPlanId): number {
+export function getRazorpayPlanAmount(
+  planId: CheckoutPlanId,
+  currency: CheckoutCurrency = 'INR'
+): number {
   const cfg = RAZORPAY_PLANS[planId];
-  const rawOverride = process.env[cfg.envOverrideKey]?.trim();
+  const envKey = currency === 'USD' ? cfg.envUsdOverrideKey : cfg.envOverrideKey;
+  const fallback = currency === 'USD' ? cfg.defaultAmountUsdCents : cfg.defaultAmountPaise;
+  const rawOverride = process.env[envKey]?.trim();
   if (rawOverride) {
     const parsed = Number.parseInt(rawOverride, 10);
     if (Number.isFinite(parsed) && parsed >= 100 && parsed <= 100_000_000) {
       return parsed;
     }
   }
-  return cfg.defaultAmountPaise;
+  return fallback;
+}
+
+export function getRazorpayPlanAmountPaise(planId: CheckoutPlanId): number {
+  return getRazorpayPlanAmount(planId, 'INR');
 }
 
 export function getRazorpayCredentials(): { keyId: string; keySecret: string } | null {
@@ -137,6 +155,7 @@ export interface RazorpayOrderResponse {
 
 export async function createRazorpayOrder(input: {
   planId: CheckoutPlanId;
+  currency?: CheckoutCurrency;
   orgId: string;
   orgSlug: string;
   userId: string;
@@ -147,8 +166,9 @@ export async function createRazorpayOrder(input: {
     throw new Error('Razorpay credentials are not configured.');
   }
 
+  const currency: CheckoutCurrency = input.currency === 'USD' ? 'USD' : 'INR';
   const plan = RAZORPAY_PLANS[input.planId];
-  const amount = getRazorpayPlanAmountPaise(input.planId);
+  const amount = getRazorpayPlanAmount(input.planId, currency);
   const receipt = `pyss_${input.planId}_${Date.now()}`.slice(0, 40);
   const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`, 'utf8').toString('base64');
 
@@ -160,7 +180,7 @@ export async function createRazorpayOrder(input: {
     },
     body: JSON.stringify({
       amount,
-      currency: 'INR',
+      currency,
       receipt,
       notes: {
         org_id: input.orgId,
@@ -169,6 +189,7 @@ export async function createRazorpayOrder(input: {
         user_email: input.userEmail,
         requested_plan: input.planId,
         target_tier: plan.targetTier,
+        currency,
       },
     }),
     signal: AbortSignal.timeout(RAZORPAY_TIMEOUT_MS),

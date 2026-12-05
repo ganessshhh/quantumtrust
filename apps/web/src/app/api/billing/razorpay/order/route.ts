@@ -15,6 +15,7 @@ export const dynamic = 'force-dynamic';
 const CreateOrderSchema = z
   .object({
     plan: z.enum(['pro', 'team', 'audit_sprint']),
+    currency: z.enum(['INR', 'USD']).optional().default('INR'),
   })
   .strict();
 
@@ -59,6 +60,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const order = await createRazorpayOrder({
       planId: parsed.data.plan,
+      currency: parsed.data.currency,
       orgId: org.id,
       orgSlug: org.slug,
       userId: user.id,
