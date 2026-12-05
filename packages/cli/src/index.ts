@@ -146,7 +146,7 @@ export function scanRepository(
   const cyclonedxCbom = buildCycloneDxCbom(repoName, cryptoFindings);
   const quantumVulnerableCount = cyclonedxCbom.components.filter((c) =>
     c.properties.some(
-      (p) => p.name === 'quantumtrust:quantum_safety' && p.value === 'quantum-vulnerable'
+      (p) => p.name === 'pyss:quantum_safety' && p.value === 'quantum-vulnerable'
     )
   ).length;
   const quantumSafeCount = cyclonedxCbom.components.length - quantumVulnerableCount;
@@ -225,24 +225,24 @@ async function runCli(): Promise<void> {
   const command = args[0];
 
   if (!command || command === '--help' || command === '-h') {
-    console.log(`QuantumTrust CLI v0.1.0 — Zero-Source-Code PQC CBOM & Schema Linter
+    console.log(`Pyss CLI v0.1.0 — Post-quantum Yardstick for Security Status (Zero-Source-Code CBOM)
 
 Usage:
-  quantumtrust scan [dir] [options]
+  pyss scan [dir] [options]
 
 Options:
   --out <path>       Write sanitized CycloneDX 1.6 CBOM + lint JSON to file
   --repo <name>      Override repository name (defaults to directory name)
   --commit <sha>     Attach git commit SHA metadata
-  --upload           Upload sanitized JSON ONLY to QuantumTrust (requires --token)
-  --url <apiUrl>     QuantumTrust API base URL (default: https://quantumtrust.vercel.app)
-  --token <key>      Organization API key (or env QUANTUMTRUST_API_KEY)
+  --upload           Upload sanitized JSON ONLY to Pyss (requires --token)
+  --url <apiUrl>     Pyss API base URL (default: https://pyss.site)
+  --token <key>      Organization API key (or env PYSS_API_KEY)
 `);
     process.exit(0);
   }
 
   if (command !== 'scan') {
-    console.error(`Unknown command: ${command}. Run "quantumtrust --help".`);
+    console.error(`Unknown command: ${command}. Run "pyss --help".`);
     process.exit(1);
   }
 
@@ -253,14 +253,18 @@ Options:
   const shouldUpload = args.includes('--upload');
   const apiUrl =
     getFlagValue(args, '--url') ??
+    process.env['PYSS_API_URL'] ??
     process.env['QUANTUMTRUST_API_URL'] ??
-    'https://quantumtrust.vercel.app';
+    'https://pyss.site';
   const apiToken =
-    getFlagValue(args, '--token') ?? process.env['QUANTUMTRUST_API_KEY'] ?? '';
+    getFlagValue(args, '--token') ??
+    process.env['PYSS_API_KEY'] ??
+    process.env['QUANTUMTRUST_API_KEY'] ??
+    '';
 
   const summary = scanRepository(targetDir, { repoName, commitSha });
 
-  console.log(`\nQuantumTrust Local PQC Scan — ${summary.repoName}`);
+  console.log(`\nPyss Local PQC Scan — ${summary.repoName}`);
   console.log(`  Files scanned:            ${summary.scannedFiles}`);
   console.log(`  Quantum-vulnerable algos: ${summary.quantumVulnerableCount}`);
   console.log(`  Quantum-safe algos:       ${summary.quantumSafeCount}`);
@@ -281,7 +285,7 @@ Options:
 
   if (shouldUpload) {
     if (!apiToken) {
-      console.error('Error: --upload requires --token or QUANTUMTRUST_API_KEY.');
+      console.error('Error: --upload requires --token or PYSS_API_KEY.');
       process.exit(1);
     }
     const result = await uploadScanSummary(summary, apiUrl, apiToken);

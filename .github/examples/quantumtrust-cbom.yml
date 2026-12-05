@@ -29,7 +29,7 @@ jobs:
       - name: Run local CycloneDX 1.6 CBOM & PQC Schema Linter
         env:
           QUANTUMTRUST_API_KEY: ${{ secrets.QUANTUMTRUST_API_KEY }}
-          QUANTUMTRUST_API_URL: https://quantumtrust.vercel.app
+          PYSS_API_URL: https://pyss.site
         run: |
           npx @quantumtrust/cli scan . \
             --out quantumtrust-cbom.json \

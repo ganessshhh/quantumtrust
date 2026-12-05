@@ -90,7 +90,7 @@ export async function sendLeadAlertEmail(
   const appBaseUrl =
     process.env['NEXT_PUBLIC_APP_URL']?.trim() ||
     requestOrigin ||
-    'https://quantumtrust.vercel.app';
+    'https://pyss.site';
 
   const { subject, html, text } = buildFounderAlertEmail(lead, appBaseUrl);
 

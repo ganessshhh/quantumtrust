@@ -188,10 +188,10 @@ export function buildCycloneDxCbom(
         },
       },
       properties: [
-        { name: 'quantumtrust:quantum_safety', value: finding.quantumSafety },
-        { name: 'quantumtrust:occurrences', value: String(locations.length) },
-        { name: 'quantumtrust:locations', value: locations.join(', ') },
-        { name: 'quantumtrust:note', value: finding.note },
+        { name: 'pyss:quantum_safety', value: finding.quantumSafety },
+        { name: 'pyss:occurrences', value: String(locations.length) },
+        { name: 'pyss:locations', value: locations.join(', ') },
+        { name: 'pyss:note', value: finding.note },
       ],
     })
   );
@@ -203,7 +203,7 @@ export function buildCycloneDxCbom(
     version: 1,
     metadata: {
       timestamp: new Date().toISOString(),
-      tools: [{ vendor: 'QuantumTrust', name: '@quantumtrust/cli', version: '0.1.0' }],
+      tools: [{ vendor: 'Pyss', name: 'Pyss PQC CLI', version: '0.1.0' }],
       component: {
         type: 'application',
         name: repoName,

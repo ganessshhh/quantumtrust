@@ -52,7 +52,7 @@ jobs:
         with:
           node-version: '24'
       - env:
-          QUANTUMTRUST_API_KEY: \${{ secrets.QUANTUMTRUST_API_KEY }}
+          PYSS_API_KEY: \${{ secrets.PYSS_API_KEY }}
         run: npx @quantumtrust/cli scan . --out cbom.json --upload`;
 
 function gradeBadgeClasses(grade: PqcGrade): string {
@@ -1317,7 +1317,7 @@ export function DashboardClient({
             {cbomSnapshots.length === 0 ? (
               <p className="p-6 text-xs text-slate-500 dark:text-zinc-400">
                 No CBOM snapshots uploaded yet. Generate an API key above, add it to GitHub Secrets
-                as <code className="font-mono">QUANTUMTRUST_API_KEY</code>, and push a commit.
+                as <code className="font-mono">PYSS_API_KEY</code>, and push a commit.
               </p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-zinc-800/80">

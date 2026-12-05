@@ -199,7 +199,7 @@ export async function sendDriftAlertEmail(
   const appBaseUrl =
     process.env['NEXT_PUBLIC_APP_URL']?.trim() ||
     requestOrigin ||
-    'https://quantumtrust.vercel.app';
+    'https://pyss.site';
 
   const { subject, html, text } = buildDriftAlertEmail(payload, appBaseUrl);
 
@@ -240,7 +240,7 @@ export async function sendDriftWebhook(
   const appBaseUrl = (
     process.env['NEXT_PUBLIC_APP_URL']?.trim() ||
     requestOrigin ||
-    'https://quantumtrust.vercel.app'
+    'https://pyss.site'
   ).replace(/\/+$/, '');
   const reportUrl = payload.currentScanId
     ? `${appBaseUrl}/report/${payload.currentScanId}`
