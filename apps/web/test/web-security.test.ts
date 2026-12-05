@@ -17,6 +17,7 @@ import { buildExecutivePdfReport, sanitizePdfText } from '../src/lib/pdf-report.
 import { getPlanEntitlements, normalizePlanTier } from '../src/lib/plans.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import {
+  getRazorpayPlanAmount,
   getRazorpayPlanAmountPaise,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
@@ -385,5 +386,8 @@ describe('Web App Security Controls', () => {
     assert.equal(getRazorpayPlanAmountPaise('pro'), 829_900);
     assert.equal(getRazorpayPlanAmountPaise('team'), 2_929_900);
     assert.equal(getRazorpayPlanAmountPaise('audit_sprint'), 8_199_900);
+    assert.equal(getRazorpayPlanAmount('pro', 'USD'), 9_900);
+    assert.equal(getRazorpayPlanAmount('team', 'USD'), 34_900);
+    assert.equal(getRazorpayPlanAmount('audit_sprint', 'USD'), 97_500);
   });
 });
