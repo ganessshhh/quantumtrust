@@ -8,7 +8,11 @@ import {
   filterAlertableDrifts,
   isDomainDueForMonitor,
 } from '../src/lib/drift.ts';
-import { buildCycloneDxFromScans, sanitizeCsvCell } from '../src/lib/exports.ts';
+import {
+  buildCycloneDxFromScans,
+  buildRfpQuestionnaireCsv,
+  sanitizeCsvCell,
+} from '../src/lib/exports.ts';
 import { LeadRequestSchema } from '../src/lib/lead-schema.ts';
 import { verifyCronAuthorization } from '../src/lib/monitor-runner.ts';
 import { buildFounderAlertEmail, escapeHtml } from '../src/lib/notify.ts';
@@ -17,6 +21,8 @@ import { buildExecutivePdfReport, sanitizePdfText } from '../src/lib/pdf-report.
 import { getPlanEntitlements, normalizePlanTier } from '../src/lib/plans.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import {
+  RAZORPAY_REFUND_ID_REGEX,
+  evaluateRefundWebhook,
   getRazorpayPlanAmount,
   getRazorpayPlanAmountPaise,
   verifyRazorpayPaymentSignature,
@@ -389,5 +395,54 @@ describe('Web App Security Controls', () => {
     assert.equal(getRazorpayPlanAmount('pro', 'USD'), 9_900);
     assert.equal(getRazorpayPlanAmount('team', 'USD'), 34_900);
     assert.equal(getRazorpayPlanAmount('audit_sprint', 'USD'), 97_500);
+  });
+
+  it('evaluates Razorpay refund webhooks safely (full downgrades, partial ignored)', () => {
+    assert.equal(RAZORPAY_REFUND_ID_REGEX.test('rfnd_PyssTest123456'), true);
+    assert.equal(RAZORPAY_REFUND_ID_REGEX.test('invalid_ref'), false);
+
+    const fullRefund = evaluateRefundWebhook({
+      event: 'refund.processed',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_PyssFull12345',
+            amount: 829_900,
+            notes: { org_id: '550e8400-e29b-41d4-a716-446655440000' },
+          },
+        },
+        refund: {
+          entity: {
+            id: 'rfnd_PyssFull12345',
+            payment_id: 'pay_PyssFull12345',
+            amount: 829_900,
+          },
+        },
+      },
+    });
+    assert.equal(fullRefund.shouldDowngrade, true);
+    assert.equal(fullRefund.orgId, '550e8400-e29b-41d4-a716-446655440000');
+    assert.equal(fullRefund.paymentId, 'pay_PyssFull12345');
+    assert.equal(fullRefund.refundId, 'rfnd_PyssFull12345');
+
+    const partialRefund = evaluateRefundWebhook({
+      event: 'refund.processed',
+      payload: {
+        payment: { entity: { id: 'pay_PyssPart12345', amount: 829_900 } },
+        refund: { entity: { id: 'rfnd_PyssPart12345', payment_id: 'pay_PyssPart12345', amount: 100_000 } },
+      },
+    });
+    assert.equal(partialRefund.shouldDowngrade, false);
+
+    const nonRefund = evaluateRefundWebhook({ event: 'payment.captured' });
+    assert.equal(nonRefund.shouldDowngrade, false);
+  });
+
+  it('uses honest external TLS alignment wording in RFP CSV exports', () => {
+    const report = makeMockReport({ score: 96, grade: 'A+', supportsHybridMlKem: true });
+    report.tls.protocol = 'TLSv1.3';
+    const csv = buildRfpQuestionnaireCsv('Acme Corp', [report], 'https://www.pyss.site');
+    assert.equal(csv.includes('"Aligned (External TLS)"'), true);
+    assert.equal(csv.includes('"Compliant"'), false);
   });
 });

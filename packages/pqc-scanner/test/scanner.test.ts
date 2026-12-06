@@ -240,4 +240,125 @@ describe('Edge Detection & Deterministic Scoring', () => {
     assert.equal(scoreToGrade(40), 'D');
     assert.equal(scoreToGrade(39), 'F');
   });
+
+  it('matches all 4 worked test vectors published on /methodology', () => {
+    const baseCert = (algorithm: string, keyBits: number) => ({
+      subject: 'example.com',
+      issuer: 'CA',
+      algorithm,
+      keyBits,
+      validFrom: '2026-01-01',
+      validTo: '2027-01-01',
+      isQuantumSafe: false,
+      sizeBytes: 1200,
+    });
+
+    // Vector 1: Hybrid ML-KEM on CDN edge -> 100 / A+
+    const v1 = evaluateScan(
+      {
+        reachable: true,
+        protocol: 'TLSv1.3',
+        supportsHybridMlKem: true,
+        negotiatedGroup: 'X25519MLKEM768',
+        fragmentationRisk: 'low',
+        fragmentationNote: 'OK',
+        certificateChain: [baseCert('ECDSA P-256', 256)],
+        totalCertChainBytes: 2400,
+      },
+      {
+        edgeProvider: 'Cloudflare',
+        serverHeader: 'cloudflare',
+        hstsEnabled: true,
+        oidcDiscovered: false,
+        jwksAlgorithms: [],
+        hasQuantumVulnerableJwtKeys: false,
+        projectedMlDsa65JwtBytes: 4832,
+        cookie4KbRisk: 'unknown',
+        header8KbRisk: 'unknown',
+      }
+    );
+    assert.equal(v1.score, 100);
+    assert.equal(v1.grade, 'A+');
+
+    // Vector 2: Hybrid ML-KEM on direct origin, no HSTS, RSA-2048 -> 88 / A
+    const v2 = evaluateScan(
+      {
+        reachable: true,
+        protocol: 'TLSv1.3',
+        supportsHybridMlKem: true,
+        negotiatedGroup: 'X25519MLKEM768',
+        fragmentationRisk: 'low',
+        fragmentationNote: 'OK',
+        certificateChain: [baseCert('RSA-2048', 2048)],
+        totalCertChainBytes: 3200,
+      },
+      {
+        edgeProvider: null,
+        serverHeader: 'nginx',
+        hstsEnabled: false,
+        oidcDiscovered: false,
+        jwksAlgorithms: [],
+        hasQuantumVulnerableJwtKeys: false,
+        projectedMlDsa65JwtBytes: 4832,
+        cookie4KbRisk: 'unknown',
+        header8KbRisk: 'unknown',
+      }
+    );
+    assert.equal(v2.score, 88);
+    assert.equal(v2.grade, 'A');
+
+    // Vector 3: Classical TLS 1.3 direct origin w/ public OIDC RS256 -> 64 / C
+    const v3 = evaluateScan(
+      {
+        reachable: true,
+        protocol: 'TLSv1.3',
+        supportsHybridMlKem: false,
+        negotiatedGroup: 'X25519',
+        fragmentationRisk: 'low',
+        fragmentationNote: 'OK',
+        certificateChain: [baseCert('ECDSA P-256', 256)],
+        totalCertChainBytes: 2400,
+      },
+      {
+        edgeProvider: null,
+        serverHeader: 'nginx',
+        hstsEnabled: true,
+        oidcDiscovered: true,
+        jwksAlgorithms: ['RS256'],
+        hasQuantumVulnerableJwtKeys: true,
+        projectedMlDsa65JwtBytes: 4832,
+        cookie4KbRisk: 'high',
+        header8KbRisk: 'medium',
+      }
+    );
+    assert.equal(v3.score, 64);
+    assert.equal(v3.grade, 'C');
+
+    // Vector 4: Classical TLS 1.2 + ClientHello middlebox drop -> 28 / F
+    const v4 = evaluateScan(
+      {
+        reachable: true,
+        protocol: 'TLSv1.2',
+        supportsHybridMlKem: false,
+        negotiatedGroup: 'X25519',
+        fragmentationRisk: 'high',
+        fragmentationNote: 'Timed out',
+        certificateChain: [baseCert('RSA-2048', 2048)],
+        totalCertChainBytes: 3200,
+      },
+      {
+        edgeProvider: null,
+        serverHeader: 'nginx',
+        hstsEnabled: false,
+        oidcDiscovered: false,
+        jwksAlgorithms: [],
+        hasQuantumVulnerableJwtKeys: false,
+        projectedMlDsa65JwtBytes: 4832,
+        cookie4KbRisk: 'unknown',
+        header8KbRisk: 'unknown',
+      }
+    );
+    assert.equal(v4.score, 28);
+    assert.equal(v4.grade, 'F');
+  });
 });

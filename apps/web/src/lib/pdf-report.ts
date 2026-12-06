@@ -583,11 +583,11 @@ export async function buildExecutivePdfReport(input: ExecutivePdfInput): Promise
     color: indigo600,
   });
   page.drawText(
-    'Generated via live OpenSSL 3.5+ dual-handshake telemetry (X25519MLKEM768 vs classical X25519). Zero source code stored.',
+    'Live OpenSSL 3.5+ external TLS telemetry (X25519MLKEM768 vs X25519). Informational signal only - not formal compliance certification.',
     {
       x: MARGIN + 12,
       y: y - 28,
-      size: 8,
+      size: 7.5,
       font: fontRegular,
       color: slate700,
     }

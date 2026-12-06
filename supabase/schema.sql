@@ -132,6 +132,24 @@ create table if not exists public.drift_events (
 
 create index if not exists idx_drift_events_org_created on public.drift_events (org_id, created_at desc);
 
+create table if not exists public.billing_payments (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  razorpay_order_id text,
+  razorpay_payment_id text not null unique,
+  razorpay_refund_id text,
+  plan_id text not null,
+  target_tier text not null,
+  amount_minor integer not null check (amount_minor >= 0),
+  currency text not null default 'INR',
+  status text not null default 'paid' check (status in ('paid', 'refund_requested', 'refunded', 'failed')),
+  refund_reason text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_billing_payments_org_created on public.billing_payments (org_id, created_at desc);
+
 -- ============================================================================
 -- Row-Level Security (RLS) Policies (Least Privilege + Cached auth.uid())
 -- ============================================================================
@@ -144,6 +162,7 @@ alter table public.cbom_snapshots enable row level security;
 alter table public.trust_pages enable row level security;
 alter table public.alert_settings enable row level security;
 alter table public.drift_events enable row level security;
+alter table public.billing_payments enable row level security;
 
 -- Public scan reports are readable by permalink ID; writes happen only server-side via service_role.
 -- rfp_leads has NO public policies: readable and writable ONLY server-side via service_role.
@@ -235,5 +254,15 @@ create policy "Owners read own drift events"
     exists (
       select 1 from public.organizations o
       where o.id = drift_events.org_id and o.owner_user_id = (select auth.uid())
+    )
+  );
+
+create policy "Owners read own billing payments"
+  on public.billing_payments for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.organizations o
+      where o.id = billing_payments.org_id and o.owner_user_id = (select auth.uid())
     )
   );

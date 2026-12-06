@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Globe, Loader2, ShieldAlert } from 'lucide-react';
@@ -174,6 +175,20 @@ export function ScanForm({ initialDomain = '', compact = false }: ScanFormProps)
           ))}
         </div>
       )}
+
+      <p className="mt-2.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+        Scans create a shareable permalink · Public domains only ·{' '}
+        <Link href="/privacy" className="underline hover:text-zinc-600 dark:hover:text-zinc-300">
+          Privacy
+        </Link>{' '}
+        &amp;{' '}
+        <Link
+          href="/methodology"
+          className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
+        >
+          Methodology
+        </Link>
+      </p>
 
       {error ? (
         <div

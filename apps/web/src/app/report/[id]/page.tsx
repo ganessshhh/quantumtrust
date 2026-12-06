@@ -19,7 +19,10 @@ import type { PqcGrade, RiskLevel, ScorePillars } from '@quantumtrust/pqc-scanne
 import { AuditPackModal } from '@/components/AuditPackModal';
 import { ReportActions } from '@/components/ReportActions';
 import { ScanForm } from '@/components/ScanForm';
+import { getOrCreateOrganizationForUser } from '@/lib/org-store';
 import { getScanReport, isValidReportId } from '@/lib/store';
+import { getSupabaseAdmin } from '@/lib/supabase';
+import { getAuthenticatedUser } from '@/lib/supabase-ssr';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,6 +100,25 @@ export default async function ReportPage(props: {
     notFound();
   }
 
+  let canDelete = false;
+  const user = await getAuthenticatedUser().catch(() => null);
+  if (user && user.email) {
+    const org = await getOrCreateOrganizationForUser(user.id, user.email).catch(() => null);
+    const admin = getSupabaseAdmin();
+    if (org && admin) {
+      const { data: monitored } = await admin
+        .from('org_domains')
+        .select('id')
+        .eq('org_id', org.id)
+        .eq('domain', report.domain.toLowerCase())
+        .maybeSingle();
+      canDelete = Boolean(monitored);
+    }
+  }
+
+  const hasMeasuredOidc =
+    report.authEdge.oidcDiscovered || report.authEdge.jwksAlgorithms.length > 0;
+
   const pillars: ScorePillars =
     report.pillars ?? evaluateScan(report.tls, report.authEdge).pillars;
 
@@ -143,7 +165,7 @@ export default async function ReportPage(props: {
         </Link>
         <div className="flex flex-wrap items-center gap-2.5">
           <ScanForm compact />
-          <ReportActions domain={report.domain} reportId={report.id} />
+          <ReportActions domain={report.domain} reportId={report.id} canDelete={canDelete} />
         </div>
       </div>
 
@@ -218,7 +240,19 @@ export default async function ReportPage(props: {
         </div>
 
         {/* 4-Pillar Breakdown Strip */}
-        <div className="grid gap-5 border-t border-slate-200 bg-slate-50/70 px-6 py-4.5 dark:border-zinc-800 dark:bg-zinc-900/50 sm:grid-cols-2 lg:grid-cols-4 sm:px-7">
+        <div className="border-t border-slate-200 bg-slate-50/70 px-6 py-4.5 dark:border-zinc-800 dark:bg-zinc-900/50 sm:px-7">
+          <div className="mb-3 flex items-center justify-between text-[11px]">
+            <span className="font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-500">
+              Weighted Yardstick (0–100)
+            </span>
+            <Link
+              href="/methodology"
+              className="font-mono text-emerald-600 hover:underline dark:text-emerald-400"
+            >
+              Exact scoring rubric →
+            </Link>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {pillarRows.map((row) => {
             const pct = Math.round((row.data.score / row.data.max) * 100);
             return (
@@ -249,6 +283,7 @@ export default async function ReportPage(props: {
               </div>
             );
           })}
+          </div>
         </div>
       </section>
 
@@ -451,14 +486,22 @@ export default async function ReportPage(props: {
 
           {/* ML-DSA-65 JWT Bloat Meter */}
           <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4 dark:border-zinc-800/80">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium text-slate-700 dark:text-zinc-300">
-                Projected ML-DSA-65 JWT size
+                {hasMeasuredOidc
+                  ? 'Projected ML-DSA-65 JWT size (OIDC detected)'
+                  : 'Reference ML-DSA-65 JWT scenario (no public OIDC detected)'}
               </span>
               <span className="font-mono text-[11px] font-semibold text-amber-700 tabular-nums dark:text-amber-300">
                 ~{report.authEdge.projectedMlDsa65JwtBytes.toLocaleString()} B
               </span>
             </div>
+            {!hasMeasuredOidc ? (
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Baseline engineering estimate shown for planning — no public OIDC/JWKS issuer was
+                exposed at this domain&apos;s root.
+              </p>
+            ) : null}
             <div className="space-y-2 font-mono text-xs tabular-nums">
               <div>
                 <div className="mb-1 flex justify-between text-slate-500 dark:text-zinc-400">
@@ -594,12 +637,23 @@ export default async function ReportPage(props: {
         )}
       </section>
 
-      {/* Regulatory Readiness */}
+      {/* External TLS Alignment Signals */}
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-zinc-100">
-          <ShieldCheck className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-          Regulatory &amp; Procurement Mapping
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-zinc-100">
+            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            External TLS Alignment Signals
+          </h2>
+          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+            Public TLS/edge alignment indicators — not formal compliance certification ·{' '}
+            <Link
+              href="/methodology"
+              className="text-emerald-600 underline dark:text-emerald-400"
+            >
+              Scope
+            </Link>
+          </span>
+        </div>
         <div className="grid gap-4 md:grid-cols-3">
           {report.frameworks.map((fw) => {
             const pill = frameworkPill(fw.status);
@@ -692,6 +746,21 @@ export default async function ReportPage(props: {
           {JSON.stringify(report, null, 2)}
         </pre>
       </details>
+
+      {/* Public Permalink & Retention Notice */}
+      <p className="text-center font-mono text-[11px] text-slate-400 dark:text-zinc-500">
+        Shareable permalink (/report/{report.id}) · Retained up to 90 days ·{' '}
+        <Link href="/privacy" className="underline hover:text-slate-600 dark:hover:text-zinc-300">
+          Privacy Policy
+        </Link>{' '}
+        · Takedown:{' '}
+        <a
+          href="mailto:support@pyss.site"
+          className="underline hover:text-slate-600 dark:hover:text-zinc-300"
+        >
+          support@pyss.site
+        </a>
+      </p>
     </div>
   );
 }

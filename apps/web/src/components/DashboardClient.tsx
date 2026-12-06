@@ -30,7 +30,7 @@ import {
 import type { PqcGrade, ScanRecommendation } from '@quantumtrust/pqc-scanner';
 import type { DashboardWorkspaceData, DomainHistoryPoint } from '@/lib/org-store';
 
-type DashboardTab = 'overview' | 'alerts' | 'ci' | 'trust';
+type DashboardTab = 'overview' | 'alerts' | 'ci' | 'trust' | 'billing';
 
 const ALL_FRAMEWORKS = [
   'NIST IR 8547',
@@ -152,6 +152,7 @@ export function DashboardClient({
     alertSettings,
     driftEvents,
     monitoringSchemaReady,
+    billingPayments,
   } = initialData;
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
@@ -201,6 +202,13 @@ export function DashboardClient({
   const [savingTrust, setSavingTrust] = useState(false);
   const [trustMessage, setTrustMessage] = useState<string | null>(null);
   const [trustError, setTrustError] = useState<string | null>(null);
+
+  // Billing & refund request controls
+  const [refundTargetPaymentId, setRefundTargetPaymentId] = useState<string | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [submittingRefund, setSubmittingRefund] = useState(false);
+  const [refundMessage, setRefundMessage] = useState<string | null>(null);
+  const [refundError, setRefundError] = useState<string | null>(null);
 
   // Portfolio metrics
   const scannedDomains = useMemo(
@@ -491,11 +499,50 @@ export function DashboardClient({
     }
   }
 
+  async function handleSubmitRefundRequest(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setRefundError(null);
+    setRefundMessage(null);
+    setSubmittingRefund(true);
+    try {
+      const res = await fetch('/api/billing/refund-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paymentId: refundTargetPaymentId ?? undefined,
+          reason: refundReason.trim(),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        requestId?: string;
+        paymentId?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setRefundError(data?.error ?? 'Could not submit refund request.');
+        setSubmittingRefund(false);
+        return;
+      }
+      setRefundMessage(
+        `Refund request received for ${data.paymentId ?? 'your payment'} (Ref: ${data.requestId ?? 'logged'}). Eligible 7-day refunds settle via Razorpay in 5–7 business days.`
+      );
+      setRefundReason('');
+      setRefundTargetPaymentId(null);
+      setSubmittingRefund(false);
+      router.refresh();
+    } catch {
+      setRefundError('Network error submitting refund request.');
+      setSubmittingRefund(false);
+    }
+  }
+
   const tabs: Array<{ id: DashboardTab; label: string; count?: number }> = [
     { id: 'overview', label: 'Overview & Domains', count: domains.length },
     { id: 'alerts', label: 'Monitoring & Alerts', count: driftEvents.length },
     { id: 'ci', label: 'CI/CD & CBOM', count: cbomSnapshots.length },
     { id: 'trust', label: 'Trust Page & Exports' },
+    { id: 'billing', label: 'Billing & Refunds', count: billingPayments.length || undefined },
   ];
 
   return (
@@ -1620,6 +1667,240 @@ export function DashboardClient({
               </button>
             </div>
           </form>
+        </div>
+      ) : null}
+
+      {/* =====================================================================
+          TAB 5: BILLING & REFUNDS
+         ===================================================================== */}
+      {activeTab === 'billing' ? (
+        <div className="space-y-6">
+          {/* Plan Summary */}
+          <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111114] sm:flex-row sm:items-center">
+            <div className="space-y-1">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Current Workspace Plan
+              </div>
+              <h2 className="text-lg font-bold text-slate-950 dark:text-white">
+                {entitlements.label} ({domains.length}/{entitlements.maxDomains} domains)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Razorpay orders are one-time passes with no automatic recurring charges. Covered by
+                our{' '}
+                <Link
+                  href="/refunds"
+                  className="font-medium text-emerald-600 underline dark:text-emerald-400"
+                >
+                  7-day refund policy
+                </Link>
+                .
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/pricing"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+              >
+                Compare plans
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/refunds"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              >
+                Refund policy
+              </Link>
+            </div>
+          </div>
+
+          {refundMessage ? (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+              {refundMessage}
+            </div>
+          ) : null}
+          {refundError ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-700 dark:text-rose-300"
+            >
+              {refundError}
+            </div>
+          ) : null}
+
+          {/* Payment Receipts */}
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111114]">
+            <div className="flex items-center justify-between border-b border-slate-200/80 px-6 py-4 dark:border-zinc-800">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                Payment Receipts &amp; Refund Requests
+              </h3>
+              <a
+                href="mailto:support@pyss.site"
+                className="font-mono text-[11px] text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
+              >
+                support@pyss.site
+              </a>
+            </div>
+
+            {billingPayments.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200/80 bg-slate-50/70 font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+                      <th className="px-6 py-2.5 font-medium">Payment ID</th>
+                      <th className="px-4 py-2.5 font-medium">Plan</th>
+                      <th className="px-4 py-2.5 font-medium">Amount</th>
+                      <th className="px-4 py-2.5 font-medium">Date</th>
+                      <th className="px-4 py-2.5 font-medium">Status</th>
+                      <th className="px-6 py-2.5 text-right font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
+                    {billingPayments.map((payment) => {
+                      const majorAmount = (payment.amountMinor / 100).toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      });
+                      const symbol = payment.currency === 'USD' ? '$' : '₹';
+                      return (
+                        <tr key={payment.id} className="text-slate-700 dark:text-zinc-300">
+                          <td className="px-6 py-3 font-mono text-[11px] font-medium text-slate-900 dark:text-zinc-100">
+                            {payment.razorpayPaymentId}
+                          </td>
+                          <td className="px-4 py-3 font-mono uppercase">{payment.planId}</td>
+                          <td className="px-4 py-3 font-mono tabular-nums">
+                            {symbol}
+                            {majorAmount} {payment.currency}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                            {new Date(payment.createdAt).toLocaleDateString('en-US', {
+                              dateStyle: 'medium',
+                            })}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                                payment.status === 'paid'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                  : payment.status === 'refund_requested'
+                                    ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                                    : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                              }`}
+                            >
+                              {payment.status.replace('_', ' ')}
+                            </span>
+                          </td>
+                          <td className="px-6 py-3 text-right">
+                            {payment.status === 'paid' ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRefundTargetPaymentId(payment.razorpayPaymentId);
+                                  setRefundError(null);
+                                  setRefundMessage(null);
+                                }}
+                                className="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-rose-300 hover:text-rose-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-rose-500/40 dark:hover:text-rose-300"
+                              >
+                                Request refund
+                              </button>
+                            ) : payment.razorpayRefundId ? (
+                              <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+                                {payment.razorpayRefundId}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 dark:text-zinc-500">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : organization.billingCustomerId &&
+              organization.billingCustomerId.startsWith('pay_') ? (
+              <div className="flex flex-col justify-between gap-3 p-6 sm:flex-row sm:items-center">
+                <div className="space-y-1 text-xs">
+                  <div className="font-medium text-slate-900 dark:text-zinc-100">
+                    Latest Razorpay payment reference:{' '}
+                    <code className="font-mono">{organization.billingCustomerId}</code>
+                  </div>
+                  <p className="text-slate-500 dark:text-zinc-400">
+                    Need a refund within 7 days? Submit a request below or email support@pyss.site.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRefundTargetPaymentId(organization.billingCustomerId);
+                    setRefundError(null);
+                    setRefundMessage(null);
+                  }}
+                  className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-rose-300 hover:text-rose-700 dark:border-zinc-700 dark:text-zinc-200"
+                >
+                  Request refund
+                </button>
+              </div>
+            ) : (
+              <div className="p-6 text-xs text-slate-500 dark:text-zinc-400">
+                No paid Razorpay transactions recorded for this workspace yet. Upgrade anytime from{' '}
+                <Link
+                  href="/pricing"
+                  className="font-medium text-emerald-600 underline dark:text-emerald-400"
+                >
+                  Compare Plans
+                </Link>
+                .
+              </div>
+            )}
+
+            {/* Inline Refund Request Form */}
+            {refundTargetPaymentId ? (
+              <form
+                onSubmit={(e) => void handleSubmitRefundRequest(e)}
+                className="space-y-3 border-t border-slate-200/80 bg-slate-50/70 p-6 dark:border-zinc-800 dark:bg-zinc-900/50"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                    Request refund for{' '}
+                    <code className="font-mono text-emerald-600 dark:text-emerald-400">
+                      {refundTargetPaymentId}
+                    </code>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRefundTargetPaymentId(null)}
+                    className="text-xs text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <textarea
+                  rows={2}
+                  required
+                  minLength={3}
+                  maxLength={500}
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  placeholder="Briefly let us know why you'd like a refund (e.g., not needed right now, duplicate payment)…"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                />
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Eligible 7-day refunds settle via Razorpay in 5–7 business days and revert the
+                    workspace to Free.
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={submittingRefund}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    {submittingRefund ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    Submit refund request
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>
