@@ -13,7 +13,7 @@ Pyss uses **Razorpay Orders + Checkout** (`INR`) so Indian and global customers 
 1. In **Razorpay Dashboard → Account & Settings → Webhooks → + Add New Webhook**:
    - **Webhook URL:** `https://www.pyss.site/api/webhooks/razorpay`
    - **Secret:** generate any random 32+ character string (e.g., `pyss_whsec_...`)
-   - **Active Events:** check **`payment.captured`** and **`order.paid`**
+   - **Active Events:** check **`payment.captured`**, **`order.paid`**, and **`refund.processed`** *(so full refunds issued in Razorpay automatically downgrade the workspace back to Free)*
 2. Click **Create Webhook**.
 
 ## 3. Add 3 Environment Variables in Vercel

@@ -62,6 +62,7 @@ export const RAZORPAY_PLANS: Record<CheckoutPlanId, BillingPlanConfig> = {
 
 export const RAZORPAY_ORDER_ID_REGEX = /^order_[A-Za-z0-9]{10,40}$/;
 export const RAZORPAY_PAYMENT_ID_REGEX = /^pay_[A-Za-z0-9]{10,40}$/;
+export const RAZORPAY_REFUND_ID_REGEX = /^rfnd_[A-Za-z0-9]{10,40}$/;
 
 export function getRazorpayPlanAmount(
   planId: CheckoutPlanId,
@@ -246,4 +247,200 @@ export async function activateWorkspacePlan(
     .eq('id', orgId);
 
   return !error;
+}
+
+export interface RecordPaymentInput {
+  orgId: string;
+  orderId?: string | null;
+  paymentId: string;
+  planId: string;
+  targetTier: PlanTier;
+  amountMinor: number;
+  currency: string;
+}
+
+export async function recordBillingPayment(input: RecordPaymentInput): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return false;
+
+  const { error } = await admin.from('billing_payments').upsert(
+    {
+      org_id: input.orgId,
+      razorpay_order_id: input.orderId ?? null,
+      razorpay_payment_id: input.paymentId.slice(0, 64),
+      plan_id: input.planId.slice(0, 32),
+      target_tier: input.targetTier,
+      amount_minor: Math.max(0, Math.round(input.amountMinor)),
+      currency: input.currency.slice(0, 8).toUpperCase(),
+      status: 'paid',
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'razorpay_payment_id' }
+  );
+
+  return !error;
+}
+
+export async function markBillingPaymentRefundRequested(
+  orgId: string,
+  paymentId: string,
+  reason: string
+): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return false;
+
+  const { error } = await admin
+    .from('billing_payments')
+    .update({
+      status: 'refund_requested',
+      refund_reason: reason.slice(0, 500),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('org_id', orgId)
+    .eq('razorpay_payment_id', paymentId)
+    .eq('status', 'paid');
+
+  return !error;
+}
+
+export interface RefundWebhookDecision {
+  shouldDowngrade: boolean;
+  reason?: string;
+  orgId?: string;
+  paymentId?: string;
+  refundId?: string;
+}
+
+export interface RazorpayWebhookPayload {
+  event?: string;
+  payload?: {
+    payment?: {
+      entity?: {
+        id?: string;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        status?: string;
+        notes?: Record<string, string>;
+      };
+    };
+    order?: {
+      entity?: {
+        id?: string;
+        amount?: number;
+        currency?: string;
+        notes?: Record<string, string>;
+      };
+    };
+    refund?: {
+      entity?: {
+        id?: string;
+        payment_id?: string;
+        amount?: number;
+        status?: string;
+        notes?: Record<string, string>;
+      };
+    };
+  };
+}
+
+/**
+ * Evaluates Razorpay refund.processed / payment.refunded webhooks.
+ * Only triggers automatic workspace downgrade on full refunds (partial refunds stay active).
+ */
+export function evaluateRefundWebhook(body: RazorpayWebhookPayload): RefundWebhookDecision {
+  const event = body.event ?? '';
+  if (event !== 'refund.processed' && event !== 'payment.refunded') {
+    return { shouldDowngrade: false, reason: 'Not a refund event' };
+  }
+
+  const refundEntity = body.payload?.refund?.entity;
+  const paymentEntity = body.payload?.payment?.entity;
+  const paymentId = refundEntity?.payment_id ?? paymentEntity?.id;
+  const refundId = refundEntity?.id;
+
+  if (
+    typeof refundEntity?.amount === 'number' &&
+    typeof paymentEntity?.amount === 'number' &&
+    refundEntity.amount > 0 &&
+    refundEntity.amount < paymentEntity.amount
+  ) {
+    return {
+      shouldDowngrade: false,
+      reason: 'Partial refund does not auto-downgrade workspace',
+      paymentId,
+      refundId,
+    };
+  }
+
+  const orgId =
+    paymentEntity?.notes?.['org_id'] ??
+    refundEntity?.notes?.['org_id'] ??
+    body.payload?.order?.entity?.notes?.['org_id'];
+
+  return {
+    shouldDowngrade: true,
+    orgId,
+    paymentId,
+    refundId,
+  };
+}
+
+export async function downgradeWorkspaceOnRefund(input: {
+  orgId?: string;
+  paymentId?: string;
+  refundId?: string;
+}): Promise<{ ok: boolean; orgId: string | null }> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return { ok: false, orgId: null };
+
+  let resolvedOrgId = input.orgId ?? null;
+
+  if (!resolvedOrgId && input.paymentId) {
+    const { data: paymentRow } = await admin
+      .from('billing_payments')
+      .select('org_id')
+      .eq('razorpay_payment_id', input.paymentId)
+      .maybeSingle();
+    if (paymentRow?.org_id) {
+      resolvedOrgId = paymentRow.org_id as string;
+    }
+  }
+
+  if (!resolvedOrgId && input.paymentId) {
+    const { data: orgRow } = await admin
+      .from('organizations')
+      .select('id')
+      .eq('billing_customer_id', input.paymentId)
+      .maybeSingle();
+    if (orgRow?.id) {
+      resolvedOrgId = orgRow.id as string;
+    }
+  }
+
+  if (!resolvedOrgId) {
+    return { ok: false, orgId: null };
+  }
+
+  const { error: orgErr } = await admin
+    .from('organizations')
+    .update({ plan: 'free' })
+    .eq('id', resolvedOrgId);
+
+  if (orgErr) {
+    return { ok: false, orgId: resolvedOrgId };
+  }
+
+  if (input.paymentId) {
+    await admin
+      .from('billing_payments')
+      .update({
+        status: 'refunded',
+        razorpay_refund_id: input.refundId?.slice(0, 64) ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('razorpay_payment_id', input.paymentId);
+  }
+
+  return { ok: true, orgId: resolvedOrgId };
 }

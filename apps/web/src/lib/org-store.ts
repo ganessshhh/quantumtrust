@@ -10,8 +10,25 @@ export interface OrganizationRecord {
   slug: string;
   ownerUserId: string;
   plan: string;
+  billingCustomerId: string | null;
   hasApiKey: boolean;
   createdAt: string;
+}
+
+export interface BillingPaymentRecord {
+  id: string;
+  orgId: string;
+  razorpayOrderId: string | null;
+  razorpayPaymentId: string;
+  razorpayRefundId: string | null;
+  planId: string;
+  targetTier: string;
+  amountMinor: number;
+  currency: string;
+  status: 'paid' | 'refund_requested' | 'refunded' | 'failed';
+  refundReason: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface DomainHistoryPoint {
@@ -98,6 +115,8 @@ export interface DashboardWorkspaceData {
   alertSettings: AlertSettingsRecord;
   driftEvents: DriftEventRecord[];
   monitoringSchemaReady: boolean;
+  billingPayments: BillingPaymentRecord[];
+  billingSchemaReady: boolean;
 }
 
 export interface PublicTrustPageData {
@@ -160,7 +179,7 @@ export async function getOrCreateOrganizationForUser(
 
   const { data: existing } = await admin
     .from('organizations')
-    .select('id,name,slug,owner_user_id,plan,api_key_hash,created_at')
+    .select('id,name,slug,owner_user_id,plan,billing_customer_id,api_key_hash,created_at')
     .eq('owner_user_id', userId)
     .order('created_at', { ascending: true })
     .limit(1)
@@ -173,6 +192,7 @@ export async function getOrCreateOrganizationForUser(
       slug: existing.slug as string,
       ownerUserId: existing.owner_user_id as string,
       plan: existing.plan as string,
+      billingCustomerId: (existing.billing_customer_id as string | null) ?? null,
       hasApiKey: Boolean(existing.api_key_hash),
       createdAt: existing.created_at as string,
     };
@@ -189,7 +209,7 @@ export async function getOrCreateOrganizationForUser(
       owner_user_id: userId,
       plan: 'free',
     })
-    .select('id,name,slug,owner_user_id,plan,api_key_hash,created_at')
+    .select('id,name,slug,owner_user_id,plan,billing_customer_id,api_key_hash,created_at')
     .single();
 
   if (error || !created) return null;
@@ -207,6 +227,7 @@ export async function getOrCreateOrganizationForUser(
     slug: created.slug as string,
     ownerUserId: created.owner_user_id as string,
     plan: created.plan as string,
+    billingCustomerId: (created.billing_customer_id as string | null) ?? null,
     hasApiKey: false,
     createdAt: created.created_at as string,
   };
@@ -317,7 +338,7 @@ export async function getDashboardWorkspace(
     rawDomains = (domainsLegacy.data ?? []) as Array<Record<string, unknown>>;
   }
 
-  const [cbomsRes, trustRes, alertResult, driftRes] = await Promise.all([
+  const [cbomsRes, trustRes, alertResult, driftRes, billingRes] = await Promise.all([
     admin
       .from('cbom_snapshots')
       .select(
@@ -340,6 +361,14 @@ export async function getDashboardWorkspace(
       .eq('org_id', organization.id)
       .order('created_at', { ascending: false })
       .limit(25),
+    admin
+      .from('billing_payments')
+      .select(
+        'id,org_id,razorpay_order_id,razorpay_payment_id,razorpay_refund_id,plan_id,target_tier,amount_minor,currency,status,refund_reason,created_at,updated_at'
+      )
+      .eq('org_id', organization.id)
+      .order('created_at', { ascending: false })
+      .limit(20),
   ]);
 
   const domains: OrgDomainRecord[] = await Promise.all(
@@ -386,6 +415,34 @@ export async function getDashboardWorkspace(
       : [];
 
   const monitoringSchemaReady = alertResult.schemaReady && !driftRes.error;
+  const billingSchemaReady = !billingRes.error;
+  const billingPayments: BillingPaymentRecord[] =
+    !billingRes.error && billingRes.data
+      ? billingRes.data.map((row) => {
+          const rawStatus = row.status as string;
+          const status: BillingPaymentRecord['status'] =
+            rawStatus === 'refund_requested' ||
+            rawStatus === 'refunded' ||
+            rawStatus === 'failed'
+              ? rawStatus
+              : 'paid';
+          return {
+            id: row.id as string,
+            orgId: row.org_id as string,
+            razorpayOrderId: (row.razorpay_order_id as string | null) ?? null,
+            razorpayPaymentId: row.razorpay_payment_id as string,
+            razorpayRefundId: (row.razorpay_refund_id as string | null) ?? null,
+            planId: row.plan_id as string,
+            targetTier: row.target_tier as string,
+            amountMinor: Number(row.amount_minor ?? 0),
+            currency: (row.currency as string) || 'INR',
+            status,
+            refundReason: (row.refund_reason as string | null) ?? null,
+            createdAt: row.created_at as string,
+            updatedAt: row.updated_at as string,
+          };
+        })
+      : [];
 
   const cbomSnapshots: CbomSnapshotRecord[] = (cbomsRes.data ?? []).map((row) => ({
     id: row.id as string,
@@ -446,6 +503,8 @@ export async function getDashboardWorkspace(
     alertSettings: alertResult.settings,
     driftEvents,
     monitoringSchemaReady,
+    billingPayments,
+    billingSchemaReady,
   };
 }
 
@@ -485,7 +544,7 @@ export async function authenticateCliApiKey(
   const keyHash = hashApiKey(rawKey);
   const { data, error } = await admin
     .from('organizations')
-    .select('id,name,slug,owner_user_id,plan,api_key_hash,created_at')
+    .select('id,name,slug,owner_user_id,plan,billing_customer_id,api_key_hash,created_at')
     .eq('api_key_hash', keyHash)
     .maybeSingle();
 
@@ -498,6 +557,7 @@ export async function authenticateCliApiKey(
     slug: data.slug as string,
     ownerUserId: data.owner_user_id as string,
     plan: data.plan as string,
+    billingCustomerId: (data.billing_customer_id as string | null) ?? null,
     hasApiKey: true,
     createdAt: data.created_at as string,
   };

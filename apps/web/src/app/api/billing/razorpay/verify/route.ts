@@ -9,6 +9,7 @@ import {
   activateWorkspacePlan,
   fetchRazorpayOrder,
   getRazorpayCredentials,
+  recordBillingPayment,
   verifyRazorpayPaymentSignature,
 } from '@/lib/razorpay';
 import { saveAuditLead } from '@/lib/store';
@@ -82,6 +83,17 @@ export async function POST(request: Request): Promise<NextResponse> {
       { status: 500 }
     );
   }
+
+  // Record payment receipt (graceful no-op if billing_payments migration hasn't run yet)
+  await recordBillingPayment({
+    orgId: org.id,
+    orderId: razorpay_order_id,
+    paymentId: razorpay_payment_id,
+    planId: requestedPlan,
+    targetTier,
+    amountMinor: order.amount ?? 0,
+    currency: order.currency ?? 'INR',
+  }).catch(() => false);
 
   // 3. Log & notify founder via Resend
   const lead = await saveAuditLead({

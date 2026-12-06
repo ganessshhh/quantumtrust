@@ -278,7 +278,12 @@ export function PricingClient({
             Start free. Upgrade when you monitor.
           </h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Instant activation via UPI, Google Pay, Cards, or Net Banking.
+            Instant INR activation via UPI, Google Pay, Cards, or Net Banking · USD/international
+            via invoice ·{' '}
+            <Link href="/refunds" className="font-medium text-emerald-600 underline dark:text-emerald-400">
+              7-day refund policy
+            </Link>
+            .
           </p>
         </div>
 
@@ -415,7 +420,7 @@ export function PricingClient({
                 ) : (
                   <Link
                     href={isSignedIn ? '#invoice' : '/login?next=/pricing'}
-                    className="inline-flex w-full items-center justify-center rounded-lg bg-[#5b73e8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4c64da]"
+                    className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
                   >
                     Request {tier.name}
                   </Link>
@@ -436,7 +441,8 @@ export function PricingClient({
             1-Week Audit Pack Sprint — {currency === 'USD' ? '$975' : '₹81,999'} flat
           </h2>
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
-            Full fleet scan, CI CBOM setup, Executive PDF Certificate &amp; 30 days of Pro.
+            Scope: up to 25 domains, 1 CI CBOM setup review, Executive PDF pack &amp; 30 days of
+            Pro. Refundable in full before kickoff.
           </p>
         </div>
         <button
@@ -457,26 +463,26 @@ export function PricingClient({
       </section>
 
       {/* Full Side-by-Side Feature Comparison Table */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1e2636] dark:bg-[#111622]">
-        <div className="border-b border-slate-200/80 px-6 py-4 dark:border-[#1e2636]">
-          <h2 className="text-sm font-bold text-slate-950 dark:text-white">Feature comparison</h2>
+      <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#121215]">
+        <div className="border-b border-zinc-200/80 px-6 py-4 dark:border-zinc-800">
+          <h2 className="text-sm font-bold text-zinc-950 dark:text-white">Feature comparison</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200/80 bg-slate-50/70 font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:border-[#1e2636] dark:bg-[#0d1117]/60 dark:text-slate-400">
+              <tr className="border-b border-zinc-200/80 bg-zinc-50/70 font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
                 <th className="px-6 py-3 font-medium">Feature</th>
                 <th className="px-4 py-3 text-center font-medium">Free</th>
-                <th className="px-4 py-3 text-center font-medium text-[#5b73e8] dark:text-[#7c8df0]">
+                <th className="px-4 py-3 text-center font-medium text-emerald-600 dark:text-emerald-400">
                   Pro
                 </th>
                 <th className="px-6 py-3 text-center font-medium">Enterprise</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-[#1e2636]">
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
               {COMPARE_ROWS.map((row) => (
                 <tr key={row.feature}>
-                  <td className="px-6 py-3 font-medium text-slate-800 dark:text-slate-200">
+                  <td className="px-6 py-3 font-medium text-zinc-800 dark:text-zinc-200">
                     {row.feature}
                   </td>
                   <td className="px-4 py-3 text-center">
@@ -498,10 +504,10 @@ export function PricingClient({
       {/* Quiet Optional Invoice Request */}
       <details
         id="invoice"
-        className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-xs dark:border-[#1e2636] dark:bg-[#111622]"
+        className="rounded-xl border border-zinc-200 bg-white px-6 py-4 text-xs dark:border-zinc-800 dark:bg-[#121215]"
       >
-        <summary className="cursor-pointer font-medium text-slate-700 dark:text-slate-300">
-          Need a company invoice or bank transfer instead?
+        <summary className="cursor-pointer font-medium text-zinc-700 dark:text-zinc-300">
+          Need an international USD invoice, GST invoice, or bank transfer?
         </summary>
         <form onSubmit={submitInvoiceRequest} className="mt-4 grid gap-3 sm:grid-cols-3">
           <select
@@ -509,7 +515,7 @@ export function PricingClient({
             onChange={(e) =>
               setInvoicePlan(e.target.value as 'pro' | 'team' | 'audit_sprint')
             }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 dark:border-[#1e2636] dark:bg-[#0d1117] dark:text-slate-100"
+            className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
           >
             <option value="pro">Pro ($99/mo · ₹8,299)</option>
             <option value="team">Enterprise ($349/mo · ₹29,299)</option>
@@ -520,18 +526,42 @@ export function PricingClient({
             value={invoiceNotes}
             onChange={(e) => setInvoiceNotes(e.target.value)}
             placeholder="Billing notes or GST/VAT info (optional)"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 dark:border-[#1e2636] dark:bg-[#0d1117] dark:text-slate-100"
+            className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
           />
           <button
             type="submit"
             disabled={sendingInvoice}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#5b73e8] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#4c64da] disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
           >
             {sendingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             Request invoice
           </button>
         </form>
       </details>
+
+      {/* Billing Policy & Support Strip */}
+      <p className="text-center font-mono text-[11px] text-zinc-500 dark:text-zinc-500">
+        No surprise auto-renewals · 7-day refund window (
+        <Link href="/refunds" className="text-emerald-600 underline dark:text-emerald-400">
+          Refund Policy
+        </Link>
+        ) ·{' '}
+        <Link href="/terms" className="underline hover:text-zinc-700 dark:hover:text-zinc-300">
+          Terms
+        </Link>{' '}
+        ·{' '}
+        <Link href="/privacy" className="underline hover:text-zinc-700 dark:hover:text-zinc-300">
+          Privacy
+        </Link>{' '}
+        · Support:{' '}
+        <a
+          href="mailto:support@pyss.site"
+          className="underline hover:text-zinc-700 dark:hover:text-zinc-300"
+        >
+          support@pyss.site
+        </a>{' '}
+        (1 business day reply)
+      </p>
     </div>
   );
 }

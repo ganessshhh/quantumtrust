@@ -61,8 +61,14 @@ export default function BenchmarkPage() {
             {new Date(meta.generatedAt).toLocaleDateString('en-US', {
               dateStyle: 'long',
             })}{' '}
-            · {summary.reachableCount} reachable / {summary.totalDomains} tested · Avg{' '}
-            {summary.avgScore}/100
+            · Single vantage point · Curated 6-sector sample (non-random) · {summary.reachableCount}{' '}
+            reachable / {summary.totalDomains} tested · Avg {summary.avgScore}/100 ·{' '}
+            <Link
+              href="/methodology"
+              className="text-emerald-600 underline dark:text-emerald-400"
+            >
+              Scoring rubric
+            </Link>
           </p>
         </div>
 

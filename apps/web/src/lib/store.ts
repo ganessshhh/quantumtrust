@@ -314,6 +314,38 @@ export async function getRecentScans(limit = 6): Promise<PqcScanReport[]> {
     .slice(0, limit);
 }
 
+export async function deleteScanReport(id: string): Promise<boolean> {
+  if (!isValidReportId(id)) return false;
+
+  const existing = memoryById.get(id);
+  memoryById.delete(id);
+  if (existing) {
+    const domainKey = existing.domain.toLowerCase();
+    if (latestByDomain.get(domainKey)?.id === id) {
+      latestByDomain.delete(domainKey);
+    }
+  }
+
+  let deleted = false;
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error } = await supabase.from('scans').delete().eq('id', id);
+    if (!error) deleted = true;
+  }
+
+  const filePath = resolveSafePath(DATA_DIR, id);
+  if (filePath) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- path constrained by strict UUID v4 + path.relative check
+    await unlink(filePath)
+      .then(() => {
+        deleted = true;
+      })
+      .catch(() => undefined);
+  }
+
+  return deleted;
+}
+
 export async function saveAuditLead(
   input: AuditLeadInput
 ): Promise<StoredAuditLead> {

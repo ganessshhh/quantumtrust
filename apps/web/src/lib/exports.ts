@@ -167,7 +167,7 @@ export function buildRfpQuestionnaireCsv(
       'Transport Security',
       'NIST IR 8547 / FIPS 203',
       'Do public endpoints support hybrid Post-Quantum TLS 1.3 key exchange (ML-KEM / X25519MLKEM768)?',
-      mlkemCount === total && total > 0 ? 'Compliant' : mlkemCount > 0 ? 'Partial' : 'Planned',
+      mlkemCount === total && total > 0 ? 'Aligned (External TLS)' : mlkemCount > 0 ? 'Partial' : 'Planned',
       `${mlkemCount} of ${total} audited endpoints for ${subjectName} actively negotiate hybrid ML-KEM (X25519MLKEM768) verified via OpenSSL 3.5+.`,
       evidenceUrl,
     ],
@@ -176,7 +176,7 @@ export function buildRfpQuestionnaireCsv(
       'Transport Security',
       'NIST IR 8547',
       'Is TLS 1.3 enforced across audited public endpoints?',
-      tls13Count === total && total > 0 ? 'Compliant' : 'Partial',
+      tls13Count === total && total > 0 ? 'Aligned (External TLS)' : 'Partial',
       `${tls13Count} of ${total} audited endpoints negotiated TLS 1.3.`,
       evidenceUrl,
     ],
@@ -231,7 +231,7 @@ export function buildRfpQuestionnaireCsv(
       'Downgrade Protection',
       'OWASP / CERT-In',
       'Is HTTP Strict-Transport-Security (HSTS) enabled to prevent pre-TLS downgrade attacks?',
-      hstsCount === total && total > 0 ? 'Compliant' : 'Action Needed',
+      hstsCount === total && total > 0 ? 'Aligned (External TLS)' : 'Action Needed',
       `${hstsCount} of ${total} audited endpoints advertise Strict-Transport-Security at the scanned root.`,
       evidenceUrl,
     ],
@@ -353,6 +353,6 @@ ${recList}
 
 ---
 
-_Verified live via Pyss — Post-quantum Yardstick for Security Status (OpenSSL 3.5+ native \`X25519MLKEM768\`). Zero customer source code stored._
+_Verified live via Pyss — Post-quantum Yardstick for Security Status (OpenSSL 3.5+ native \`X25519MLKEM768\`). External TLS/edge telemetry only; does not constitute formal regulatory certification. Zero customer source code stored._
 `;
 }

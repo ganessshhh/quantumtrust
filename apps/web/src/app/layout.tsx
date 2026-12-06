@@ -60,6 +60,12 @@ export default function RootLayout({
               >
                 Pricing
               </Link>
+              <Link
+                href="/docs"
+                className="rounded-lg px-3 py-1.5 font-medium text-zinc-600 transition hover:bg-zinc-200/60 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white"
+              >
+                Docs
+              </Link>
             </nav>
 
             <div className="flex items-center gap-2 text-xs">
@@ -89,27 +95,64 @@ export default function RootLayout({
         <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">{children}</main>
 
         <footer className="mt-24 border-t border-zinc-200/80 py-10 text-xs text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-500">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-zinc-600 dark:text-zinc-400">
-              <Link href="/" className="hover:text-zinc-950 dark:hover:text-white">
-                Scanner
-              </Link>
-              <span aria-hidden="true">·</span>
-              <Link href="/benchmark" className="hover:text-zinc-950 dark:hover:text-white">
-                2026 Benchmark
-              </Link>
-              <span aria-hidden="true">·</span>
-              <Link href="/pricing" className="hover:text-zinc-950 dark:hover:text-white">
-                Compare Plans
-              </Link>
-              <span aria-hidden="true">·</span>
-              <Link href="/dashboard" className="hover:text-zinc-950 dark:hover:text-white">
-                Dashboard
-              </Link>
+          <div className="mx-auto max-w-6xl space-y-5 px-4 sm:px-6">
+            <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-zinc-600 dark:text-zinc-400 sm:justify-start">
+                <Link href="/" className="hover:text-zinc-950 dark:hover:text-white">
+                  Scanner
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/benchmark" className="hover:text-zinc-950 dark:hover:text-white">
+                  Benchmark
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/pricing" className="hover:text-zinc-950 dark:hover:text-white">
+                  Pricing
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/docs" className="hover:text-zinc-950 dark:hover:text-white">
+                  Docs
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/methodology" className="hover:text-zinc-950 dark:hover:text-white">
+                  Methodology
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/dashboard" className="hover:text-zinc-950 dark:hover:text-white">
+                  Dashboard
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-zinc-500 dark:text-zinc-400 sm:justify-end">
+                <Link href="/security" className="hover:text-zinc-950 dark:hover:text-white">
+                  Security
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/privacy" className="hover:text-zinc-950 dark:hover:text-white">
+                  Privacy
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/terms" className="hover:text-zinc-950 dark:hover:text-white">
+                  Terms
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link href="/refunds" className="hover:text-zinc-950 dark:hover:text-white">
+                  Refunds
+                </Link>
+                <span aria-hidden="true">·</span>
+                <a
+                  href="mailto:support@pyss.site"
+                  className="font-mono text-[11px] hover:text-zinc-950 dark:hover:text-white"
+                >
+                  support@pyss.site
+                </a>
+              </div>
             </div>
-            <p className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
-              Pyss — Post-quantum Yardstick for Security Status · Zero source stored
-            </p>
+
+            <div className="flex flex-col items-center justify-between gap-2 border-t border-zinc-200/70 pt-4 font-mono text-[11px] text-zinc-400 dark:border-zinc-800/70 dark:text-zinc-500 sm:flex-row">
+              <span>Pyss — Post-quantum Yardstick for Security Status</span>
+              <span>External TLS signals only · Zero source stored · security@pyss.site</span>
+            </div>
           </div>
         </footer>
       </body>

@@ -156,3 +156,112 @@ export async function sendLeadAlertEmail(
     return false;
   }
 }
+
+export interface RefundRequestEmailInput {
+  requestId: string;
+  orgName: string;
+  orgSlug: string;
+  userEmail: string;
+  plan: string;
+  paymentId: string;
+  reason: string;
+}
+
+/**
+ * Sends a founder alert + customer acknowledgement email for a refund request via Resend.
+ * Never throws so the API route stays resilient if email delivery is unconfigured.
+ */
+export async function sendRefundRequestEmails(
+  input: RefundRequestEmailInput
+): Promise<boolean> {
+  const apiKey = process.env['RESEND_API_KEY']?.trim();
+  const alertTo = process.env['LEAD_ALERT_EMAIL']?.trim();
+  if (!apiKey || !alertTo) {
+    return false;
+  }
+
+  const from =
+    process.env['RESEND_FROM_EMAIL']?.trim() ||
+    'Pyss Billing <noreply@pyss.site>';
+
+  const safeOrg = escapeHtml(input.orgName);
+  const safeEmail = escapeHtml(input.userEmail);
+  const safePlan = escapeHtml(input.plan);
+  const safePaymentId = escapeHtml(input.paymentId);
+  const safeReason = escapeHtml(input.reason);
+  const safeRef = escapeHtml(input.requestId);
+
+  try {
+    const res = await fetch(RESEND_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [alertTo],
+        reply_to: input.userEmail,
+        subject: `[Pyss Refund Request] ${input.orgName} — ${input.paymentId}`,
+        text: [
+          'New Refund Request Submitted',
+          '----------------------------',
+          `Workspace:  ${input.orgName} (${input.orgSlug})`,
+          `User Email: ${input.userEmail}`,
+          `Plan:       ${input.plan}`,
+          `Payment ID: ${input.paymentId}`,
+          `Reason:     ${input.reason}`,
+          `Request ID: ${input.requestId}`,
+          '',
+          'Issue the refund in Razorpay Dashboard; Pyss will automatically downgrade the workspace when refund.processed fires.',
+        ].join('\n'),
+        html: `<!doctype html>
+<html lang="en">
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; line-height: 1.5; max-width: 600px; margin: 0 auto; padding: 24px;">
+    <h2 style="margin: 0 0 12px; font-size: 18px;">Refund Request Received</h2>
+    <table style="width: 100%; border-collapse: collapse; font-size: 14px; border: 1px solid #e2e8f0;">
+      <tr><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #64748b; width: 130px;">Workspace</td><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${safeOrg}</td></tr>
+      <tr><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #64748b;">User Email</td><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${safeEmail}</td></tr>
+      <tr><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #64748b;">Plan</td><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${safePlan}</td></tr>
+      <tr><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; color: #64748b;">Payment ID</td><td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-family: monospace;">${safePaymentId}</td></tr>
+      <tr><td style="padding: 8px 12px; color: #64748b; vertical-align: top;">Reason</td><td style="padding: 8px 12px; white-space: pre-wrap;">${safeReason}</td></tr>
+    </table>
+    <p style="margin: 14px 0 0; font-size: 13px; color: #475569;">Issue the refund in Razorpay Dashboard; Pyss automatically downgrades the workspace when <code>refund.processed</code> arrives.</p>
+    <p style="margin: 8px 0 0; font-size: 12px; color: #94a3b8;">Reference: ${safeRef}</p>
+  </body>
+</html>`,
+      }),
+      signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) return false;
+
+    if (
+      process.env['RESEND_SEND_CONFIRMATION'] === 'true' &&
+      !from.includes('onboarding@resend.dev')
+    ) {
+      await fetch(RESEND_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [input.userEmail],
+          reply_to: alertTo,
+          subject: `Pyss refund request received (${input.paymentId})`,
+          text: `Hi ${input.orgName},\n\nWe received your refund request for payment ${input.paymentId} (Reference: ${input.requestId}).\n\nEligible refunds under our 7-day refund policy are processed back to your original payment method within 5–7 business days via Razorpay. You can review our full policy at https://www.pyss.site/refunds or reply to this email anytime.\n\n— Pyss Billing (support@pyss.site)`,
+          html: `<p>Hi ${safeOrg},</p><p>We received your refund request for payment <code>${safePaymentId}</code> (Reference: <code>${safeRef}</code>).</p><p>Eligible refunds under our 7-day refund policy are processed back to your original payment method within 5&ndash;7 business days via Razorpay. Review the full policy at <a href="https://www.pyss.site/refunds">pyss.site/refunds</a> or reply to this email anytime.</p><p>&mdash; Pyss Billing (support@pyss.site)</p>`,
+        }),
+        signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+        cache: 'no-store',
+      }).catch(() => undefined);
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -46,21 +46,21 @@ export function evaluateScan(
           status: 'at_risk',
           nextMilestone: '2030 deprecation / 2035 disallowance',
           summary:
-            'Target could not complete a verified TLS handshake; PQC transport compliance cannot be attested.',
+            'External TLS handshake failed; public transport alignment with NIST IR 8547 cannot be observed.',
         },
         {
           framework: 'EU NIS2 / DORA',
           status: 'at_risk',
           nextMilestone: '2026–2027 PQC transition roadmaps',
           summary:
-            'Endpoint TLS verification failed, blocking cryptographic inventory and resilience checks.',
+            'Endpoint TLS verification failed, blocking external cryptographic inventory and resilience signals.',
         },
         {
           framework: 'India RBI Q-SAFE / CERT-In',
           status: 'at_risk',
-          nextMilestone: '2027 NQM & regulated sector readiness',
+          nextMilestone: 'RBI expert-committee roadmap & 2027 NQM readiness',
           summary:
-            'Unable to verify TLS posture or certificate validity on the public endpoint.',
+            'Unable to verify public TLS posture or certificate validity for RBI Q-SAFE roadmap alignment signals.',
         },
       ],
       recommendations: [
@@ -295,8 +295,8 @@ export function evaluateScan(
         : 'at_risk',
       nextMilestone: '2030 classical deprecation / 2035 disallowance',
       summary: transportReady
-        ? 'Hybrid ML-KEM (FIPS 203) is active in transit; next focus is crypto-agile certificates and ML-DSA (FIPS 204) auth readiness.'
-        : 'Public transport still relies on quantum-vulnerable classical key exchange; enable X25519MLKEM768 to mitigate HNDL risk.',
+        ? 'External TLS signal: hybrid ML-KEM (FIPS 203) is active in transit; next focus is crypto-agile certificates and ML-DSA (FIPS 204) auth readiness.'
+        : 'External TLS signal: public transport still relies on classical key exchange; enable X25519MLKEM768 to mitigate HNDL risk.',
     },
     {
       framework: 'EU NIS2 / DORA',
@@ -307,16 +307,16 @@ export function evaluateScan(
           : 'action_needed',
       nextMilestone: '2026–2027 PQC inventory & transition roadmaps',
       summary: transportReady
-        ? 'External transport meets early EU/ANSSI hybrid PQC recommendations; attach a CycloneDX 1.6 CBOM for complete DORA ICT audit evidence.'
-        : 'Requires documented PQC migration plan and hybrid TLS rollout to satisfy NIS2 state-of-the-art cryptography expectations.',
+        ? 'External TLS signal aligns with early EU/ANSSI hybrid PQC recommendations; pair with an internal CycloneDX 1.6 CBOM for broader ICT audit evidence.'
+        : 'External TLS signal indicates classical-only transport; document a PQC migration plan and hybrid TLS rollout alongside internal inventory.',
     },
     {
       framework: 'India RBI Q-SAFE / CERT-In',
       status: transportReady ? 'on_track' : 'action_needed',
-      nextMilestone: '2027 DST NQM & BFSI PQC migration readiness',
+      nextMilestone: 'RBI expert-committee roadmap & 2027 NQM readiness',
       summary: transportReady
-        ? 'Hybrid TLS 1.3 key agreement aligns with early Indian BFSI quantum-safe transport guidelines.'
-        : 'Classical-only TLS exposes long-lived financial/enterprise sessions to HNDL threats; prioritize hybrid ML-KEM and CBOM discovery.',
+        ? 'External TLS signal aligns with India RBI Q-SAFE expert-committee quantum-safe transport roadmap recommendations (informational signal, not formal certification).'
+        : 'Classical-only external TLS exposes long-lived sessions to HNDL risk; prioritize hybrid ML-KEM and CBOM discovery per RBI Q-SAFE roadmap guidance.',
     },
   ];
 
