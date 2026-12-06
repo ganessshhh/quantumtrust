@@ -2,7 +2,7 @@
 
 ## Security Architecture & Guardrails
 
-QuantumTrust is built around defense-in-depth controls designed to prevent scanner abuse, credential exposure, and client/server vulnerabilities:
+Pyss is built around defense-in-depth controls designed to prevent scanner abuse, credential exposure, and client/server vulnerabilities:
 
 1. **SSRF & DNS-Rebinding Protection (`packages/pqc-scanner`)**
    - Every scan target is strictly validated as a public hostname (no IP literals, no credentials in URLs, no internal TLDs like `.local` / `.internal`).

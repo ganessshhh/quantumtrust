@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { TargetValidationError } from '@quantumtrust/pqc-scanner';
+import { TargetValidationError } from '@pyss/pqc-scanner';
 import { runMonitoredDomainScan } from '@/lib/monitor-runner';
 import { getOrCreateOrganizationForUser } from '@/lib/org-store';
 import { extractClientKey, scanRateLimiter } from '@/lib/rate-limit';

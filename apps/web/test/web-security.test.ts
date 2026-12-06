@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { describe, it } from 'node:test';
-import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+import type { PqcScanReport } from '@pyss/pqc-scanner';
 import { buildDriftAlertEmail, validateWebhookUrlSyntax } from '../src/lib/alerts.ts';
 import {
   detectScanDrift,
@@ -203,11 +203,11 @@ describe('Web App Security Controls', () => {
     assert.equal(cbom['bomFormat'], 'CycloneDX');
     assert.equal(cbom['specVersion'], '1.6');
 
-    const sampleKey = ['qt', 'live', '0123456789abcdef0123456789abcdef0123456789abcdef'].join('_');
+    const sampleKey = ['pyss', 'live', '0123456789abcdef0123456789abcdef0123456789abcdef'].join('_');
     const hash = hashApiKey(sampleKey);
     assert.equal(hash.length, 64);
     assert.equal(verifyApiKeyHash(sampleKey, hash), true);
-    assert.equal(verifyApiKeyHash('qt_live_wrong_key', hash), false);
+    assert.equal(verifyApiKeyHash('pyss_live_wrong_key', hash), false);
   });
 
   it('detects PQC regressions, cert bloat, and positive milestones accurately', () => {

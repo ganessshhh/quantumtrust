@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * QuantumTrust Sprint 3 — Empirical PQC Readiness Batch Benchmark Runner
+ * Pyss Sprint 3 — Empirical PQC Readiness Batch Benchmark Runner
  * Scans curated public SaaS, Fintech, Cloud, Security, India BFSI, and AI domains
- * with polite concurrency using @quantumtrust/pqc-scanner (Node 24 / OpenSSL 3.5+).
+ * with polite concurrency using @pyss/pqc-scanner (Node 24 / OpenSSL 3.5+).
  *
  * Outputs:
  *   1. apps/web/src/data/benchmark-2026.json  (structured dataset for /benchmark UI)
@@ -143,7 +143,7 @@ ${oidcExposed || '_No public root OIDC/JWKS endpoints discovered in this sample.
 
 ## Methodology & Ethics
 
-- Every domain was probed once via QuantumTrust's SSRF-hardened \`@quantumtrust/pqc-scanner\` (Node 24 / OpenSSL ${meta.opensslVersion}) using strictly verified TLS handshakes (\`rejectUnauthorized: true\`) and read-only \`HEAD /\` + public \`/.well-known/*\` checks.
+- Every domain was probed once via Pyss's SSRF-hardened \`@pyss/pqc-scanner\` (Node 24 / OpenSSL ${meta.opensslVersion}) using strictly verified TLS handshakes (\`rejectUnauthorized: true\`) and read-only \`HEAD /\` + public \`/.well-known/*\` checks.
 - No private infrastructure, authentication credentials, or source code were accessed.
 - Run a live check on your own domain at **https://pyss.site**.
 `;
@@ -164,7 +164,7 @@ async function main() {
 
   const slice = targets.slice(0, LIMIT);
   console.log(
-    `[QuantumTrust Benchmark] Scanning ${slice.length} public domains (concurrency=${CONCURRENCY}, OpenSSL=${process.versions.openssl})...`
+    `[Pyss Benchmark] Scanning ${slice.length} public domains (concurrency=${CONCURRENCY}, OpenSSL=${process.versions.openssl})...`
   );
 
   let completed = 0;
@@ -354,7 +354,7 @@ async function main() {
   const markdown = buildMarkdownReport(dataset);
   writeFileSync(OUT_MD_PATH, markdown, 'utf8');
 
-  console.log('\n[QuantumTrust Benchmark Complete]');
+  console.log('\n[Pyss Benchmark Complete]');
   console.log(`  Scanned:       ${dataset.summary.totalDomains} domains (${dataset.summary.reachableCount} reachable)`);
   console.log(`  Hybrid ML-KEM: ${dataset.summary.mlkemCount}/${dataset.summary.reachableCount} (${dataset.summary.mlkemAdoptionPct}%)`);
   console.log(`  Edge-Dependent:${dataset.summary.edgeDependentMlkemCount}/${dataset.summary.mlkemCount} (${dataset.summary.edgeDependentMlkemPct}%)`);

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { normalizeDomainInput } from '@quantumtrust/pqc-scanner';
+import { normalizeDomainInput } from '@pyss/pqc-scanner';
 import { getLatestScanForDomain } from '@/lib/store';
 import { renderPqcBadgeSvg } from '@/lib/svg-badge';
 

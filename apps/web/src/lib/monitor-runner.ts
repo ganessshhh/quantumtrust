@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+import type { PqcScanReport } from '@pyss/pqc-scanner';
 import { dispatchDriftNotifications } from './alerts.ts';
 import {
   detectScanDrift,

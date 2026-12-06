@@ -1,4 +1,4 @@
-import { TargetValidationError, validateTarget } from '@quantumtrust/pqc-scanner';
+import { TargetValidationError, validateTarget } from '@pyss/pqc-scanner';
 import type { DetectedDrift } from './drift.ts';
 import { escapeHtml } from './notify.ts';
 

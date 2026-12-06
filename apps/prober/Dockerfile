@@ -33,7 +33,7 @@ COPY --from=builder /app/apps/prober/package.json ./apps/prober/
 COPY --from=builder /app/apps/prober/dist ./apps/prober/dist
 
 # Ensure workspace package resolution works cleanly without devDependencies
-RUN mkdir -p node_modules/@quantumtrust && ln -s /app/packages/pqc-scanner node_modules/@quantumtrust/pqc-scanner
+RUN mkdir -p node_modules/@pyss && ln -s /app/packages/pqc-scanner node_modules/@pyss/pqc-scanner
 
 USER node
 EXPOSE 8080

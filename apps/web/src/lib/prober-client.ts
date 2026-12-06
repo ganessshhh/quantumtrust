@@ -2,7 +2,7 @@ import {
   TargetValidationError,
   scanDomain,
   type PqcScanReport,
-} from '@quantumtrust/pqc-scanner';
+} from '@pyss/pqc-scanner';
 
 export interface ExecutedScan {
   report: PqcScanReport;

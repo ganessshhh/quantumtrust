@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+import type { PqcScanReport } from '@pyss/pqc-scanner';
 import { getPlanEntitlements, type PlanEntitlements } from './plans.ts';
 import { getScanReport, isValidReportId } from './store.ts';
 import { getSupabaseAdmin } from './supabase.ts';
@@ -518,7 +518,7 @@ export async function rotateOrgApiKey(
   const org = await getOrCreateOrganizationForUser(userId, email);
   if (!org) return null;
 
-  const rawKey = `qt_live_${randomBytes(24).toString('hex')}`;
+  const rawKey = `pyss_live_${randomBytes(24).toString('hex')}`;
   const keyHash = hashApiKey(rawKey);
 
   const { error } = await admin
@@ -536,7 +536,9 @@ export async function authenticateCliApiKey(
 ): Promise<OrganizationRecord | null> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const rawKey = authHeader.slice(7).trim();
-  if (!rawKey.startsWith('qt_live_') || rawKey.length < 32) return null;
+  const hasValidPrefix =
+    rawKey.startsWith('pyss_live_') || rawKey.startsWith('qt_live_');
+  if (!hasValidPrefix || rawKey.length < 32) return null;
 
   const admin = getSupabaseAdmin();
   if (!admin) return null;

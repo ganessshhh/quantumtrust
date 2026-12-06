@@ -1,4 +1,4 @@
-import type { PqcGrade, PqcScanReport } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade, PqcScanReport } from '@pyss/pqc-scanner';
 
 export type DriftSeverity = 'critical' | 'warning' | 'info';
 

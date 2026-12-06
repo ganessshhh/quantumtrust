@@ -14,8 +14,8 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { evaluateScan } from '@quantumtrust/pqc-scanner';
-import type { PqcGrade, RiskLevel, ScorePillars } from '@quantumtrust/pqc-scanner';
+import { evaluateScan } from '@pyss/pqc-scanner';
+import type { PqcGrade, RiskLevel, ScorePillars } from '@pyss/pqc-scanner';
 import { AuditPackModal } from '@/components/AuditPackModal';
 import { ReportActions } from '@/components/ReportActions';
 import { ScanForm } from '@/components/ScanForm';

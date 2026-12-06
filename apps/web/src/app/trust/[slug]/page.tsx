@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import type { PqcGrade } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade } from '@pyss/pqc-scanner';
 import { getPublicTrustPageData } from '@/lib/org-store';
 
 export const dynamic = 'force-dynamic';

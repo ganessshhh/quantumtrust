@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import type { PqcGrade, PqcScanReport, ScanRecommendation } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade, PqcScanReport, ScanRecommendation } from '@pyss/pqc-scanner';
 
 export interface ExecutivePdfInput {
   subjectName: string;

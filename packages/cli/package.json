@@ -1,5 +1,5 @@
 {
-  "name": "@quantumtrust/cli",
+  "name": "@pyss/cli",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "quantumtrust": "./dist/index.js"
+    "pyss": "./dist/index.js"
   },
   "exports": {
     ".": {

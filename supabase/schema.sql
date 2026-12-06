@@ -1,4 +1,4 @@
--- QuantumTrust Supabase Postgres Schema (Phase 1 + Phase 2 Ready)
+-- Pyss Supabase Postgres Schema (Phase 1 + Phase 2 Ready)
 -- Run in Supabase SQL Editor when connecting persistent storage.
 
 create extension if not exists "pgcrypto";

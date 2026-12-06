@@ -9,7 +9,7 @@ import type {
   ScanRecommendation,
   ScorePillars,
   TlsProbeResult,
-} from '@quantumtrust/pqc-scanner';
+} from '@pyss/pqc-scanner';
 import { getSupabaseAdmin } from './supabase.ts';
 
 const UUID_V4_REGEX =
@@ -18,8 +18,8 @@ const UUID_V4_REGEX =
 const MAX_MEMORY_CACHE = 200;
 const MAX_DISK_FILES = 500;
 
-const DATA_DIR = path.resolve(process.cwd(), '.quantumtrust-data', 'scans');
-const LEADS_DIR = path.resolve(process.cwd(), '.quantumtrust-data', 'leads');
+const DATA_DIR = path.resolve(process.cwd(), '.pyss-data', 'scans');
+const LEADS_DIR = path.resolve(process.cwd(), '.pyss-data', 'leads');
 
 const memoryById = new Map<string, PqcScanReport>();
 const latestByDomain = new Map<string, PqcScanReport>();

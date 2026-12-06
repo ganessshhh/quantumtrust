@@ -1,21 +1,21 @@
 {
-  "name": "@quantumtrust/web",
+  "name": "@pyss/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Next.js web application for QuantumTrust PQC Readiness Checker",
+  "description": "Next.js web application for Pyss (Post-quantum Yardstick for Security Status)",
   "engines": {
     "node": "24.x"
   },
   "scripts": {
     "dev": "next dev",
-    "build": "npm --prefix ../.. --workspace=@quantumtrust/pqc-scanner run build && next build",
+    "build": "npm --prefix ../.. --workspace=@pyss/pqc-scanner run build && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/web-security.test.ts"
   },
   "dependencies": {
-    "@quantumtrust/pqc-scanner": "0.1.0",
+    "@pyss/pqc-scanner": "0.1.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "lucide-react": "^1.87.0",

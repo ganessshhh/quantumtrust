@@ -9,7 +9,7 @@ import { buildExecutivePdfReport } from '@/lib/pdf-report';
 import { getPlanEntitlements } from '@/lib/plans';
 import { getScanReport, isValidReportId } from '@/lib/store';
 import { getAuthenticatedUser } from '@/lib/supabase-ssr';
-import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+import type { PqcScanReport } from '@pyss/pqc-scanner';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

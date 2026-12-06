@@ -42,7 +42,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>CI/CD CBOM Uploads:</strong> If you use{' '}
-              <code className="font-mono text-xs">@quantumtrust/cli --upload</code>, only CycloneDX
+              <code className="font-mono text-xs">@pyss/cli --upload</code>, only CycloneDX
               1.6 algorithm metadata, repository name, commit SHA, and schema lint findings are
               stored. <strong>Pyss never stores your source code.</strong>
             </li>

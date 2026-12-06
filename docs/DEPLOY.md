@@ -1,6 +1,6 @@
-# QuantumTrust — Production Deployment Guide (Sprint 2)
+# Pyss — Production Deployment Guide (Sprint 2)
 
-This guide deploys **QuantumTrust** with guaranteed **OpenSSL 3.5+** (`X25519MLKEM768`) probing, persistent Supabase Postgres storage, and hardened security defaults for ~\$5/month.
+This guide deploys **Pyss** with guaranteed **OpenSSL 3.5+** (`X25519MLKEM768`) probing, persistent Supabase Postgres storage, and hardened security defaults for ~\$5/month.
 
 ---
 
@@ -25,7 +25,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ### Option A: Fly.io (Recommended — ~\$5/mo, multi-region ready)
 ```bash
-fly launch --dockerfile apps/prober/Dockerfile --no-deploy --name quantumtrust-prober
+fly launch --dockerfile apps/prober/Dockerfile --no-deploy --name pyss-prober
 fly secrets set PROBER_API_SECRET="<YOUR_64_CHAR_SECRET>" PROBER_REGION="bom"
 fly deploy --dockerfile apps/prober/Dockerfile
 ```

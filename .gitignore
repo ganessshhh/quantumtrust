@@ -25,4 +25,5 @@ Thumbs.db
 coverage/
 .turbo/
 .vercel/
+.pyss-data/
 .quantumtrust-data/
