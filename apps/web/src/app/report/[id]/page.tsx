@@ -19,6 +19,7 @@ import type { PqcGrade, RiskLevel, ScorePillars } from '@pyss/pqc-scanner';
 import { AuditPackModal } from '@/components/AuditPackModal';
 import { ReportActions } from '@/components/ReportActions';
 import { ScanForm } from '@/components/ScanForm';
+import { StackPlaybooks } from '@/components/StackPlaybooks';
 import { getOrCreateOrganizationForUser } from '@/lib/org-store';
 import { getScanReport, isValidReportId } from '@/lib/store';
 import { getSupabaseAdmin } from '@/lib/supabase';
@@ -732,6 +733,13 @@ export default async function ReportPage(props: {
           </div>
         )}
       </section>
+
+      {/* Stack-Specific Copy-Paste Remediation Playbooks */}
+      <StackPlaybooks
+        domain={report.domain}
+        edgeProvider={report.authEdge.edgeProvider}
+        serverHeader={report.authEdge.serverHeader}
+      />
 
       {/* Founding Pilot Audit Pack CTA + Modal */}
       <AuditPackModal domain={report.domain} scanId={report.id} />

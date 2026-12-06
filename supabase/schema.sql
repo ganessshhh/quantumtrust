@@ -70,12 +70,15 @@ create table if not exists public.org_domains (
   domain text not null,
   last_scan_id uuid references public.scans(id) on delete set null,
   monitor_frequency text not null default 'weekly', -- 'daily', 'weekly', 'manual'
+  asset_type text not null default 'own' check (asset_type in ('own', 'vendor')),
+  vendor_label text,
   last_checked_at timestamptz,
   created_at timestamptz not null default now(),
   unique (org_id, domain)
 );
 
 create index if not exists idx_org_domains_schedule on public.org_domains (monitor_frequency, last_checked_at);
+create index if not exists idx_org_domains_org_asset_type on public.org_domains (org_id, asset_type);
 
 create table if not exists public.cbom_snapshots (
   id uuid primary key default gen_random_uuid(),

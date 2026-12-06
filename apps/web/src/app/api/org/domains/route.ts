@@ -16,6 +16,8 @@ const AddDomainSchema = z
   .object({
     domain: z.string().trim().min(1).max(255),
     monitorFrequency: z.enum(['daily', 'weekly', 'manual']).optional(),
+    assetType: z.enum(['own', 'vendor']).optional().default('own'),
+    vendorLabel: z.string().trim().max(80).optional(),
   })
   .strict();
 
@@ -89,8 +91,19 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!trackedSet.has(normalized.toLowerCase()) && trackedSet.size >= entitlements.maxDomains) {
     return NextResponse.json(
       {
-        error: `Your ${entitlements.label} plan includes up to ${entitlements.maxDomains} monitored domains. Upgrade to Pro to monitor up to 25 domains.`,
+        error: `Your ${entitlements.label} plan includes up to ${entitlements.maxDomains} monitored domains. Upgrade to Starter (10 domains) or Pro (50 domains) for more.`,
         code: 'PLAN_LIMIT_REACHED',
+        requiredPlan: entitlements.tier === 'free' ? 'starter' : 'pro',
+      },
+      { status: 403 }
+    );
+  }
+
+  if (parsed.data.assetType === 'vendor' && !entitlements.allowVendorTracking) {
+    return NextResponse.json(
+      {
+        error: 'Third-party vendor risk tracking requires the Pro plan ($99/mo).',
+        code: 'PLAN_REQUIRED',
         requiredPlan: 'pro',
       },
       { status: 403 }
@@ -104,9 +117,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   ) {
     return NextResponse.json(
       {
-        error: 'Automated daily and weekly monitoring requires the Pro plan. Select Manual or upgrade to Pro.',
+        error: 'Automated daily and weekly monitoring requires Starter ($24/mo) or higher. Select Manual or upgrade.',
         code: 'PLAN_REQUIRED',
-        requiredPlan: 'pro',
+        requiredPlan: 'starter',
       },
       { status: 403 }
     );
@@ -117,6 +130,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     await saveScanReport(report, proberRegion);
 
     const checkedAt = new Date().toISOString();
+    const assetType = parsed.data.assetType === 'vendor' ? 'vendor' : 'own';
+    const vendorLabel =
+      assetType === 'vendor' ? (parsed.data.vendorLabel?.trim() || null) : null;
+
     let upsertResult = await admin
       .from('org_domains')
       .upsert(
@@ -125,12 +142,31 @@ export async function POST(request: Request): Promise<NextResponse> {
           domain: report.domain,
           last_scan_id: report.id,
           monitor_frequency: requestedFreq,
+          asset_type: assetType,
+          vendor_label: vendorLabel,
           last_checked_at: checkedAt,
         },
         { onConflict: 'org_id,domain' }
       )
       .select('id,domain,last_scan_id,monitor_frequency,created_at')
       .single();
+
+    if (upsertResult.error) {
+      upsertResult = await admin
+        .from('org_domains')
+        .upsert(
+          {
+            org_id: org.id,
+            domain: report.domain,
+            last_scan_id: report.id,
+            monitor_frequency: requestedFreq,
+            last_checked_at: checkedAt,
+          },
+          { onConflict: 'org_id,domain' }
+        )
+        .select('id,domain,last_scan_id,monitor_frequency,created_at')
+        .single();
+    }
 
     if (upsertResult.error) {
       upsertResult = await admin

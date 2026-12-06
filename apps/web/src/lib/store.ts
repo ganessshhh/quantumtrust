@@ -314,6 +314,52 @@ export async function getRecentScans(limit = 6): Promise<PqcScanReport[]> {
     .slice(0, limit);
 }
 
+const SANDBOX_HOST_SUFFIXES = [
+  '.pages.dev',
+  '.vercel.app',
+  '.netlify.app',
+  '.onrender.com',
+  '.fly.dev',
+  '.workers.dev',
+  '.ngrok-free.app',
+  '.ngrok.io',
+  '.github.io',
+  '.herokuapp.com',
+  '.localtest.me',
+  '.trycloudflare.com',
+  '.web.app',
+  '.firebaseapp.com',
+];
+
+export function isSandboxOrDisposableDomain(domain: string): boolean {
+  const lower = domain.trim().toLowerCase();
+  if (!lower) return true;
+  return SANDBOX_HOST_SUFFIXES.some((suffix) => lower.endsWith(suffix));
+}
+
+export function filterCuratedScans(
+  scans: PqcScanReport[],
+  limit = 7
+): PqcScanReport[] {
+  const seen = new Set<string>();
+  const curated: PqcScanReport[] = [];
+  for (const scan of scans) {
+    const key = scan.domain.trim().toLowerCase();
+    if (!key || seen.has(key) || isSandboxOrDisposableDomain(key)) {
+      continue;
+    }
+    seen.add(key);
+    curated.push(scan);
+    if (curated.length >= limit) break;
+  }
+  return curated;
+}
+
+export async function getCuratedRecentScans(limit = 7): Promise<PqcScanReport[]> {
+  const pool = await getRecentScans(Math.max(limit * 6, 40));
+  return filterCuratedScans(pool, limit);
+}
+
 export async function deleteScanReport(id: string): Promise<boolean> {
   if (!isValidReportId(id)) return false;
 

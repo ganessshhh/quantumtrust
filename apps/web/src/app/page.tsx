@@ -10,7 +10,7 @@ import type { PqcGrade } from '@pyss/pqc-scanner';
 import rawBenchmark from '@/data/benchmark-2026.json';
 import { ScanForm } from '@/components/ScanForm';
 import type { BenchmarkDataset } from '@/lib/benchmark-types';
-import { getRecentScans } from '@/lib/store';
+import { getCuratedRecentScans } from '@/lib/store';
 
 const benchmark = rawBenchmark as unknown as BenchmarkDataset;
 
@@ -72,7 +72,7 @@ function gradeBadgeClasses(grade: PqcGrade): string {
 }
 
 export default async function HomePage() {
-  const recentScans = await getRecentScans(7);
+  const recentScans = await getCuratedRecentScans(7);
 
   return (
     <div className="space-y-16">
@@ -259,7 +259,7 @@ export default async function HomePage() {
               Monitor your fleet &amp; ship audit proof
             </h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Free for 2 domains. Pro starts at $99/mo (₹8,299).
+              Free for 2 domains. Starter from $24/mo (₹1,999) · Pro $99/mo (₹8,299).
             </p>
           </div>
           <div className="flex items-center gap-2.5">

@@ -11,6 +11,7 @@ import {
 import {
   buildCycloneDxFromScans,
   buildRfpQuestionnaireCsv,
+  computeEvidenceDigest,
   sanitizeCsvCell,
 } from '../src/lib/exports.ts';
 import { LeadRequestSchema } from '../src/lib/lead-schema.ts';
@@ -19,6 +20,7 @@ import { buildFounderAlertEmail, escapeHtml } from '../src/lib/notify.ts';
 import { hashApiKey, verifyApiKeyHash } from '../src/lib/org-store.ts';
 import { buildExecutivePdfReport, sanitizePdfText } from '../src/lib/pdf-report.ts';
 import { getPlanEntitlements, normalizePlanTier } from '../src/lib/plans.ts';
+import { detectPrimaryPlaybookId, getStackPlaybooks } from '../src/lib/playbooks.ts';
 import { FixedWindowRateLimiter } from '../src/lib/rate-limit.ts';
 import {
   RAZORPAY_REFUND_ID_REGEX,
@@ -28,7 +30,12 @@ import {
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from '../src/lib/razorpay.ts';
-import { isValidReportId } from '../src/lib/store.ts';
+import {
+  filterCuratedScans,
+  isSandboxOrDisposableDomain,
+  isValidReportId,
+} from '../src/lib/store.ts';
+import { extractApexSubdomains } from '../src/lib/subdomains.ts';
 import { escapeXml, renderPqcBadgeSvg } from '../src/lib/svg-badge.ts';
 
 function makeMockReport(overrides: {
@@ -306,8 +313,9 @@ describe('Web App Security Controls', () => {
     assert.equal(verifyCronAuthorization(`Bearer ${secret}`, undefined), false);
   });
 
-  it('enforces Free vs Pro vs Enterprise plan entitlements cleanly', () => {
+  it('enforces Free vs Starter vs Pro vs Enterprise plan entitlements cleanly', () => {
     assert.equal(normalizePlanTier('free'), 'free');
+    assert.equal(normalizePlanTier('starter'), 'starter');
     assert.equal(normalizePlanTier('rfp_pack'), 'pro');
     assert.equal(normalizePlanTier('PRO'), 'pro');
     assert.equal(normalizePlanTier('enterprise'), 'team');
@@ -317,14 +325,28 @@ describe('Web App Security Controls', () => {
     assert.equal(free.maxDomains, 2);
     assert.equal(free.allowScheduledMonitoring, false);
     assert.equal(free.allowWebhookAlerts, false);
+    assert.equal(free.allowSubdomainDiscovery, false);
+    assert.equal(free.allowVendorTracking, false);
     assert.equal(free.allowPublicTrustPage, false);
     assert.equal(free.allowPdfAuditPack, false);
 
+    const starter = getPlanEntitlements('starter');
+    assert.equal(starter.maxDomains, 10);
+    assert.equal(starter.priceMonthlyUsd, 24);
+    assert.equal(starter.allowScheduledMonitoring, true);
+    assert.equal(starter.allowWebhookAlerts, true);
+    assert.equal(starter.allowSubdomainDiscovery, true);
+    assert.equal(starter.allowVendorTracking, false);
+    assert.equal(starter.allowPublicTrustPage, false);
+    assert.equal(starter.allowPdfAuditPack, false);
+
     const pro = getPlanEntitlements('pro');
-    assert.equal(pro.maxDomains, 25);
+    assert.equal(pro.maxDomains, 50);
     assert.equal(pro.priceMonthlyUsd, 99);
     assert.equal(pro.allowScheduledMonitoring, true);
     assert.equal(pro.allowWebhookAlerts, true);
+    assert.equal(pro.allowSubdomainDiscovery, true);
+    assert.equal(pro.allowVendorTracking, true);
     assert.equal(pro.allowPublicTrustPage, true);
     assert.equal(pro.allowPdfAuditPack, true);
 
@@ -389,9 +411,11 @@ describe('Web App Security Controls', () => {
     assert.equal(verifyRazorpayWebhookSignature(rawBody, null, webhookSecret), false);
     assert.equal(verifyRazorpayWebhookSignature(rawBody, validWebhookSig, undefined), false);
 
+    assert.equal(getRazorpayPlanAmountPaise('starter'), 199_900);
     assert.equal(getRazorpayPlanAmountPaise('pro'), 829_900);
     assert.equal(getRazorpayPlanAmountPaise('team'), 2_929_900);
     assert.equal(getRazorpayPlanAmountPaise('audit_sprint'), 8_199_900);
+    assert.equal(getRazorpayPlanAmount('starter', 'USD'), 2_400);
     assert.equal(getRazorpayPlanAmount('pro', 'USD'), 9_900);
     assert.equal(getRazorpayPlanAmount('team', 'USD'), 34_900);
     assert.equal(getRazorpayPlanAmount('audit_sprint', 'USD'), 97_500);
@@ -438,11 +462,60 @@ describe('Web App Security Controls', () => {
     assert.equal(nonRefund.shouldDowngrade, false);
   });
 
-  it('uses honest external TLS alignment wording in RFP CSV exports', () => {
+  it('uses honest external TLS alignment wording and SHA-256 digests in exports', () => {
     const report = makeMockReport({ score: 96, grade: 'A+', supportsHybridMlKem: true });
     report.tls.protocol = 'TLSv1.3';
     const csv = buildRfpQuestionnaireCsv('Acme Corp', [report], 'https://www.pyss.site');
     assert.equal(csv.includes('"Aligned (External TLS)"'), true);
     assert.equal(csv.includes('"Compliant"'), false);
+
+    const digest = computeEvidenceDigest([report]);
+    assert.equal(digest.length, 64);
+    const cbom = buildCycloneDxFromScans('Acme Corp', [report]);
+    const meta = cbom['metadata'] as { properties?: Array<{ name: string; value: string }> };
+    assert.equal(
+      meta.properties?.some((p) => p.name === 'pyss:evidence_sha256' && p.value === digest),
+      true
+    );
+  });
+
+  it('filters sandbox/disposable hosts and deduplicates curated homepage scans', () => {
+    assert.equal(isSandboxOrDisposableDomain('my-demo.pages.dev'), true);
+    assert.equal(isSandboxOrDisposableDomain('preview-123.vercel.app'), true);
+    assert.equal(isSandboxOrDisposableDomain('api.stripe.com'), false);
+
+    const r1 = { ...makeMockReport({ id: '550e8400-e29b-41d4-a716-446655440001' }), domain: 'demo.pages.dev' };
+    const r2 = { ...makeMockReport({ id: '550e8400-e29b-41d4-a716-446655440002' }), domain: 'stripe.com' };
+    const r3 = { ...makeMockReport({ id: '550e8400-e29b-41d4-a716-446655440003' }), domain: 'stripe.com' };
+    const r4 = { ...makeMockReport({ id: '550e8400-e29b-41d4-a716-446655440004' }), domain: 'github.com' };
+
+    const curated = filterCuratedScans([r1, r2, r3, r4], 7);
+    assert.deepEqual(
+      curated.map((r) => r.domain),
+      ['stripe.com', 'github.com']
+    );
+  });
+
+  it('matches stack-specific remediation playbooks and parses CT-log subdomains safely', () => {
+    assert.equal(detectPrimaryPlaybookId('Cloudflare', 'cloudflare'), 'cloudflare');
+    assert.equal(detectPrimaryPlaybookId('AWS CloudFront', 'AmazonS3'), 'aws');
+    assert.equal(detectPrimaryPlaybookId(null, 'envoy'), 'envoy');
+    assert.equal(detectPrimaryPlaybookId(null, 'HAProxy'), 'haproxy');
+    assert.equal(detectPrimaryPlaybookId(null, 'nginx/1.25'), 'nginx');
+
+    const playbooks = getStackPlaybooks('api.acme.com');
+    assert.equal(playbooks.length, 5);
+    assert.equal(playbooks.some((p) => p.snippet.includes('X25519MLKEM768')), true);
+
+    const subs = extractApexSubdomains(
+      [
+        { name_value: '*.api.acme.com\nauth.acme.com\nevil.com\nlocalhost' },
+        { common_name: 'staging.acme.com' },
+        { common_name: 'acme.com' },
+      ],
+      'acme.com',
+      25
+    );
+    assert.deepEqual(subs, ['acme.com', 'api.acme.com', 'auth.acme.com', 'staging.acme.com']);
   });
 });

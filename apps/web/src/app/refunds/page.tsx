@@ -52,13 +52,14 @@ export default function RefundsPage() {
       <div className="space-y-8 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300 sm:text-sm">
         <section className="space-y-2">
           <h2 className="text-base font-bold text-zinc-950 dark:text-white">
-            1. Pro &amp; Enterprise Workspace Plans
+            1. Starter, Pro &amp; Enterprise Workspace Plans
           </h2>
           <p>
-            If Pyss Pro ($99 / ₹8,299) or Enterprise ($349 / ₹29,299) isn&apos;t the right fit for
-            your team, you may request a <strong>100% full refund within 7 calendar days</strong> of
-            your payment date. Upon refund processing, your workspace automatically reverts to the
-            Free tier (your account and up to 2 monitored domains remain intact).
+            If Pyss Starter ($24 / ₹1,999), Pro ($99 / ₹8,299), or Enterprise ($349 / ₹29,299)
+            isn&apos;t the right fit for your team, you may request a{' '}
+            <strong>100% full refund within 7 calendar days</strong> of your payment date. Upon
+            refund processing, your workspace automatically reverts to the Free tier (your account
+            and up to 2 monitored domains remain intact).
           </p>
         </section>
 

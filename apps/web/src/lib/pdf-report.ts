@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { PqcGrade, PqcScanReport, ScanRecommendation } from '@pyss/pqc-scanner';
+import { computeEvidenceDigest } from './exports.ts';
 
 export interface ExecutivePdfInput {
   subjectName: string;
@@ -563,14 +564,15 @@ export async function buildExecutivePdfReport(input: ExecutivePdfInput): Promise
   }
 
   // ===== VERIFICATION ATTESTATION BLOCK =====
-  ensureSpace(64);
+  ensureSpace(74);
   y -= 6;
   const verifyLink = sanitizePdfText(input.verificationUrl ?? input.appBaseUrl);
+  const evidenceDigest = computeEvidenceDigest(input.reports);
   page.drawRectangle({
     x: MARGIN,
-    y: y - 48,
+    y: y - 60,
     width: CONTENT_WIDTH,
-    height: 48,
+    height: 60,
     color: rgb(0.95, 0.96, 1),
     borderColor: rgb(0.78, 0.82, 0.99),
     borderWidth: 0.75,
@@ -598,6 +600,13 @@ export async function buildExecutivePdfReport(input: ExecutivePdfInput): Promise
     size: 8,
     font: fontMono,
     color: slate950,
+  });
+  page.drawText(`Evidence SHA-256: ${evidenceDigest}`, {
+    x: MARGIN + 12,
+    y: y - 52,
+    size: 7,
+    font: fontMono,
+    color: slate500,
   });
 
   // ===== PAGE FOOTERS =====

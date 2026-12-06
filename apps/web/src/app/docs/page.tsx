@@ -186,8 +186,24 @@ export default function DocsPage() {
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-zinc-950 dark:text-white">
           <FileCode2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          4. Export Formats &amp; Hosted Trust Pages
+          4. Export Formats, Sample Files &amp; Trust Pages
         </h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/samples/sample-cbom-cyclonedx-1.6.json"
+            download
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 font-mono text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+          >
+            Download Sample CycloneDX 1.6 CBOM (.json)
+          </a>
+          <a
+            href="/samples/sample-rfp-pack.csv"
+            download
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 font-mono text-xs font-semibold text-zinc-700 transition hover:border-emerald-500/50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-[#121215] dark:text-zinc-300 dark:hover:text-white"
+          >
+            Download Sample RFP Questionnaire (.csv)
+          </a>
+        </div>
         <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#121215]">
           <table className="w-full border-collapse text-left text-xs">
             <thead>

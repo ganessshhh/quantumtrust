@@ -45,6 +45,8 @@ export interface OrgDomainRecord {
   domain: string;
   lastScanId: string | null;
   monitorFrequency: string;
+  assetType: 'own' | 'vendor';
+  vendorLabel: string | null;
   lastCheckedAt: string | null;
   createdAt: string;
   latestScan: PqcScanReport | null;
@@ -319,23 +321,35 @@ export async function getDashboardWorkspace(
   const organization = await getOrCreateOrganizationForUser(userId, email);
   if (!organization) return null;
 
-  // Query org_domains with last_checked_at, gracefully falling back if Sprint 5 column isn't migrated yet
+  // Query org_domains with asset_type/vendor_label/last_checked_at, gracefully falling back on older schemas
   let rawDomains: Array<Record<string, unknown>> = [];
-  const domainsWithChecked = await admin
+  const domainsFull = await admin
     .from('org_domains')
-    .select('id,org_id,domain,last_scan_id,monitor_frequency,last_checked_at,created_at')
+    .select(
+      'id,org_id,domain,last_scan_id,monitor_frequency,asset_type,vendor_label,last_checked_at,created_at'
+    )
     .eq('org_id', organization.id)
     .order('created_at', { ascending: false });
 
-  if (!domainsWithChecked.error && domainsWithChecked.data) {
-    rawDomains = domainsWithChecked.data as Array<Record<string, unknown>>;
+  if (!domainsFull.error && domainsFull.data) {
+    rawDomains = domainsFull.data as Array<Record<string, unknown>>;
   } else {
-    const domainsLegacy = await admin
+    const domainsWithChecked = await admin
       .from('org_domains')
-      .select('id,org_id,domain,last_scan_id,monitor_frequency,created_at')
+      .select('id,org_id,domain,last_scan_id,monitor_frequency,last_checked_at,created_at')
       .eq('org_id', organization.id)
       .order('created_at', { ascending: false });
-    rawDomains = (domainsLegacy.data ?? []) as Array<Record<string, unknown>>;
+
+    if (!domainsWithChecked.error && domainsWithChecked.data) {
+      rawDomains = domainsWithChecked.data as Array<Record<string, unknown>>;
+    } else {
+      const domainsLegacy = await admin
+        .from('org_domains')
+        .select('id,org_id,domain,last_scan_id,monitor_frequency,created_at')
+        .eq('org_id', organization.id)
+        .order('created_at', { ascending: false });
+      rawDomains = (domainsLegacy.data ?? []) as Array<Record<string, unknown>>;
+    }
   }
 
   const [cbomsRes, trustRes, alertResult, driftRes, billingRes] = await Promise.all([
@@ -385,6 +399,8 @@ export async function getDashboardWorkspace(
         domain: domainName,
         lastScanId: scanId,
         monitorFrequency: row.monitor_frequency as string,
+        assetType: row.asset_type === 'vendor' ? 'vendor' : 'own',
+        vendorLabel: (row.vendor_label as string | null) ?? null,
         lastCheckedAt:
           (row.last_checked_at as string | null) ?? latestScan?.scannedAt ?? null,
         createdAt: row.created_at as string,
@@ -616,6 +632,8 @@ export async function getPublicTrustPageData(
         domain: row.domain as string,
         lastScanId: scanId,
         monitorFrequency: row.monitor_frequency as string,
+        assetType: 'own',
+        vendorLabel: null,
         lastCheckedAt: latestScan?.scannedAt ?? null,
         createdAt: row.created_at as string,
         latestScan,

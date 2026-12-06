@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 const UpgradeRequestSchema = z
   .object({
-    requestedPlan: z.enum(['pro', 'team', 'audit_sprint']),
+    requestedPlan: z.enum(['starter', 'pro', 'team', 'audit_sprint']),
     notes: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -38,11 +38,13 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const org = await getOrCreateOrganizationForUser(user.id, user.email);
   const planLabel =
-    parsed.data.requestedPlan === 'team'
-      ? 'Enterprise ($349/mo)'
-      : parsed.data.requestedPlan === 'audit_sprint'
-        ? '1-Week PQC Audit Pack Sprint ($975 flat)'
-        : 'Pro ($99/mo)';
+    parsed.data.requestedPlan === 'starter'
+      ? 'Starter ($24/mo · ₹1,999)'
+      : parsed.data.requestedPlan === 'team'
+        ? 'Enterprise ($349/mo)'
+        : parsed.data.requestedPlan === 'audit_sprint'
+          ? '1-Week PQC Audit Pack Sprint ($975 flat)'
+          : 'Pro ($99/mo)';
 
   const lead = await saveAuditLead({
     email: user.email,

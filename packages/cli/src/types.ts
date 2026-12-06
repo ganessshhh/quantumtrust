@@ -12,7 +12,12 @@ export interface CryptoFinding {
 export interface SchemaLintFinding {
   id: string;
   severity: 'critical' | 'warning';
-  category: 'sql_truncation' | 'prisma_truncation' | 'nginx_header_bloat' | 'nginx_tls_legacy';
+  category:
+    | 'sql_truncation'
+    | 'prisma_truncation'
+    | 'nginx_header_bloat'
+    | 'nginx_tls_legacy'
+    | 'dockerfile_openssl_legacy';
   file: string;
   line: number;
   title: string;

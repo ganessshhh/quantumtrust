@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from './supabase.ts';
 const RAZORPAY_API_BASE = 'https://api.razorpay.com/v1';
 const RAZORPAY_TIMEOUT_MS = 10_000;
 
-export type CheckoutPlanId = 'pro' | 'team' | 'audit_sprint';
+export type CheckoutPlanId = 'starter' | 'pro' | 'team' | 'audit_sprint';
 export type CheckoutCurrency = 'INR' | 'USD';
 
 export interface BillingPlanConfig {
@@ -22,11 +22,23 @@ export interface BillingPlanConfig {
 }
 
 export const RAZORPAY_PLANS: Record<CheckoutPlanId, BillingPlanConfig> = {
+  starter: {
+    id: 'starter',
+    targetTier: 'starter',
+    title: 'Pyss Starter',
+    description: '10 domains, CT-log subdomain discovery, daily/weekly cron & Email/Slack/Discord alerts',
+    usdLabel: '$24 / mo',
+    inrLabel: '₹1,999 / mo',
+    defaultAmountPaise: 199_900, // ₹1,999.00
+    defaultAmountUsdCents: 2_400, // $24.00
+    envOverrideKey: 'RAZORPAY_STARTER_AMOUNT_PAISE',
+    envUsdOverrideKey: 'RAZORPAY_STARTER_AMOUNT_USD_CENTS',
+  },
   pro: {
     id: 'pro',
     targetTier: 'pro',
     title: 'Pyss Pro',
-    description: '25 domains, daily/weekly cron, Slack webhooks, PDF Audit Packs & Public Trust Center',
+    description: '50 domains, CI CBOM sync, Vendor Risk tracking, PDF Audit Packs & Public Trust Center',
     usdLabel: '$99 / mo',
     inrLabel: '₹8,299 / mo',
     defaultAmountPaise: 829_900, // ₹8,299.00

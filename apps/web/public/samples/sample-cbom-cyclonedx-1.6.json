@@ -1,0 +1,90 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:7b4e3c20-9a11-4d42-9c81-52b9102f8c01",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T06:00:00.000Z",
+    "tools": [
+      {
+        "vendor": "Pyss",
+        "name": "Pyss — Post-quantum Yardstick for Security Status",
+        "version": "0.1.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "api.example-fintech.com"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "tls-kex-1",
+      "name": "TLSv1.3 (X25519MLKEM768)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "TLSv1.3",
+          "cipherSuites": [
+            {
+              "name": "TLS_AES_256_GCM_SHA384"
+            }
+          ]
+        },
+        "algorithmProperties": {
+          "primitive": "kem",
+          "nistQuantumSecurityLevel": 3
+        }
+      },
+      "properties": [
+        { "name": "pyss:domain", "value": "api.example-fintech.com:443" },
+        { "name": "pyss:quantum_safety", "value": "quantum-safe-hybrid" },
+        { "name": "pyss:edge_provider", "value": "Cloudflare" },
+        { "name": "pyss:fragmentation_risk", "value": "low" },
+        { "name": "pyss:score", "value": "96/100 (A+)" }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "cert-2",
+      "name": "ECDSA P-256 Certificate (api.example-fintech.com)",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        },
+        "certificateProperties": {
+          "subjectName": "api.example-fintech.com",
+          "issuerName": "Google Trust Services WE1",
+          "notValidBefore": "2026-10-01T00:00:00Z",
+          "notValidAfter": "2026-12-30T23:59:59Z"
+        }
+      },
+      "properties": [
+        { "name": "pyss:domain", "value": "api.example-fintech.com" },
+        { "name": "pyss:der_bytes", "value": "2480" },
+        { "name": "pyss:quantum_safety", "value": "classical-webpki" }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "jwks-3",
+      "name": "JWT Signing Key (RS256)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        { "name": "pyss:domain", "value": "api.example-fintech.com" },
+        { "name": "pyss:projected_mldsa65_jwt_bytes", "value": "4832" },
+        { "name": "pyss:cookie_4kb_risk", "value": "high" }
+      ]
+    }
+  ]
+}
