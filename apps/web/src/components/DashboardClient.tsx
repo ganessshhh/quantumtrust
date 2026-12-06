@@ -165,7 +165,19 @@ export function DashboardClient({
   const [newDomainFreq, setNewDomainFreq] = useState<'daily' | 'weekly' | 'manual'>(
     entitlements.allowScheduledMonitoring ? 'daily' : 'manual'
   );
+  const [newAssetType, setNewAssetType] = useState<'own' | 'vendor'>('own');
+  const [newVendorLabel, setNewVendorLabel] = useState('');
+  const [assetFilter, setAssetFilter] = useState<'all' | 'own' | 'vendor'>('all');
   const [addingDomain, setAddingDomain] = useState(false);
+
+  // CT-log subdomain discovery controls
+  const [discoverApex, setDiscoverApex] = useState('');
+  const [discoveringSubdomains, setDiscoveringSubdomains] = useState(false);
+  const [discoveredCandidates, setDiscoveredCandidates] = useState<
+    Array<{ domain: string; alreadyMonitored: boolean }>
+  >([]);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [addingCandidate, setAddingCandidate] = useState<string | null>(null);
   const [rescanningId, setRescanningId] = useState<string | null>(null);
   const [updatingFreqId, setUpdatingFreqId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -266,6 +278,17 @@ export function DashboardClient({
       .slice(0, 5);
   }, [scannedDomains]);
 
+  const ownCount = useMemo(() => domains.filter((d) => d.assetType !== 'vendor').length, [domains]);
+  const vendorCount = useMemo(
+    () => domains.filter((d) => d.assetType === 'vendor').length,
+    [domains]
+  );
+  const visibleDomains = useMemo(() => {
+    if (assetFilter === 'own') return domains.filter((d) => d.assetType !== 'vendor');
+    if (assetFilter === 'vendor') return domains.filter((d) => d.assetType === 'vendor');
+    return domains;
+  }, [domains, assetFilter]);
+
   async function handleAddDomain(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!newDomain.trim()) return;
@@ -275,7 +298,12 @@ export function DashboardClient({
       const res = await fetch('/api/org/domains', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domain: newDomain.trim(), monitorFrequency: newDomainFreq }),
+        body: JSON.stringify({
+          domain: newDomain.trim(),
+          monitorFrequency: newDomainFreq,
+          assetType: newAssetType,
+          vendorLabel: newAssetType === 'vendor' ? newVendorLabel.trim() || undefined : undefined,
+        }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -284,11 +312,78 @@ export function DashboardClient({
         return;
       }
       setNewDomain('');
+      setNewVendorLabel('');
       setAddingDomain(false);
       router.refresh();
     } catch {
       setDomainError('Network error while adding domain.');
       setAddingDomain(false);
+    }
+  }
+
+  async function handleDiscoverSubdomains(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!discoverApex.trim()) return;
+    if (!entitlements.allowSubdomainDiscovery) {
+      openUpgradeModal('Automated CT-log subdomain discovery starts on Starter ($24/mo).');
+      return;
+    }
+    setDiscoverError(null);
+    setDiscoveringSubdomains(true);
+    try {
+      const res = await fetch('/api/org/subdomains/discover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain: discoverApex.trim() }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        candidates?: Array<{ domain: string; alreadyMonitored: boolean }>;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setDiscoverError(data?.error ?? 'Could not discover subdomains.');
+        setDiscoveringSubdomains(false);
+        return;
+      }
+      setDiscoveredCandidates(data.candidates ?? []);
+      if ((data.candidates ?? []).length === 0) {
+        setDiscoverError('No public subdomains found in Certificate Transparency logs for that domain.');
+      }
+      setDiscoveringSubdomains(false);
+    } catch {
+      setDiscoverError('Network error querying CT logs.');
+      setDiscoveringSubdomains(false);
+    }
+  }
+
+  async function handleAddDiscoveredDomain(candidateDomain: string) {
+    setDiscoverError(null);
+    setAddingCandidate(candidateDomain);
+    try {
+      const res = await fetch('/api/org/domains', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          domain: candidateDomain,
+          monitorFrequency: entitlements.allowScheduledMonitoring ? 'daily' : 'manual',
+          assetType: 'own',
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !data?.ok) {
+        setDiscoverError(data?.error ?? 'Could not add discovered domain.');
+        setAddingCandidate(null);
+        return;
+      }
+      setDiscoveredCandidates((prev) =>
+        prev.map((c) => (c.domain === candidateDomain ? { ...c, alreadyMonitored: true } : c))
+      );
+      setAddingCandidate(null);
+      router.refresh();
+    } catch {
+      setDiscoverError('Network error adding discovered domain.');
+      setAddingCandidate(null);
     }
   }
 
@@ -742,26 +837,56 @@ export function DashboardClient({
                     className="w-44 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 sm:w-52"
                   />
                   <select
+                    aria-label="Asset type"
+                    value={newAssetType}
+                    onChange={(e) => {
+                      const val = e.target.value as 'own' | 'vendor';
+                      if (val === 'vendor' && !entitlements.allowVendorTracking) {
+                        openUpgradeModal('Third-party vendor risk tracking requires the Pro plan.');
+                        return;
+                      }
+                      setNewAssetType(val);
+                    }}
+                    disabled={addingDomain}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    <option value="own">Own Fleet</option>
+                    <option value="vendor">
+                      {entitlements.allowVendorTracking ? 'Vendor' : 'Vendor (Pro)'}
+                    </option>
+                  </select>
+                  {newAssetType === 'vendor' ? (
+                    <input
+                      type="text"
+                      value={newVendorLabel}
+                      onChange={(e) => setNewVendorLabel(e.target.value)}
+                      placeholder="Vendor name (e.g. Stripe)"
+                      maxLength={80}
+                      disabled={addingDomain}
+                      className="w-36 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                    />
+                  ) : null}
+                  <select
                     aria-label="Monitoring frequency"
                     value={newDomainFreq}
                     onChange={(e) => {
                       const val = e.target.value as 'daily' | 'weekly' | 'manual';
                       if (!entitlements.allowScheduledMonitoring && val !== 'manual') {
                         openUpgradeModal(
-                          'Automated daily & weekly cron scans are included on the Pro plan.'
+                          'Automated daily & weekly cron scans start on the Starter plan ($24/mo).'
                         );
                         return;
                       }
                       setNewDomainFreq(val);
                     }}
                     disabled={addingDomain}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
                   >
                     <option value="daily">
-                      {entitlements.allowScheduledMonitoring ? 'Daily' : 'Daily (Pro)'}
+                      {entitlements.allowScheduledMonitoring ? 'Daily' : 'Daily (Starter)'}
                     </option>
                     <option value="weekly">
-                      {entitlements.allowScheduledMonitoring ? 'Weekly' : 'Weekly (Pro)'}
+                      {entitlements.allowScheduledMonitoring ? 'Weekly' : 'Weekly (Starter)'}
                     </option>
                     <option value="manual">Manual</option>
                   </select>
@@ -770,7 +895,7 @@ export function DashboardClient({
                       type="button"
                       onClick={() =>
                         openUpgradeModal(
-                          `Your ${entitlements.label} plan includes up to ${entitlements.maxDomains} monitored endpoints. Upgrade to Pro for up to 25 endpoints.`
+                          `Your ${entitlements.label} plan includes up to ${entitlements.maxDomains} monitored endpoints. Upgrade to Starter (10) or Pro (50).`
                         )
                       }
                       className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
@@ -816,6 +941,36 @@ export function DashboardClient({
               </div>
             ) : null}
 
+            {domains.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/50 px-6 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/30">
+                <div className="flex items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: `All (${domains.length})` },
+                      { id: 'own', label: `Own Fleet (${ownCount})` },
+                      { id: 'vendor', label: `External Vendors (${vendorCount})` },
+                    ] as const
+                  ).map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setAssetFilter(pill.id)}
+                      className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                        assetFilter === pill.id
+                          ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950'
+                          : 'text-slate-600 hover:bg-slate-200/60 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+                  NIS2 / RBI third-party supply-chain tracking
+                </span>
+              </div>
+            ) : null}
+
             {domains.length === 0 ? (
               <div className="p-8 text-center">
                 <Lock className="mx-auto h-7 w-7 text-slate-300 dark:text-zinc-700" />
@@ -842,25 +997,32 @@ export function DashboardClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
-                    {domains.map((item) => (
+                    {visibleDomains.map((item) => (
                       <tr
                         key={item.id}
                         className="transition hover:bg-slate-50/70 dark:hover:bg-zinc-900/50"
                       >
                         <td className="px-6 py-3">
-                          {item.latestScan ? (
-                            <Link
-                              href={`/report/${item.latestScan.id}`}
-                              className="inline-flex items-center gap-1 font-mono font-medium text-slate-900 hover:text-indigo-600 dark:text-zinc-100 dark:hover:text-indigo-300"
-                            >
-                              {item.domain}
-                              <ArrowUpRight className="h-3 w-3 text-slate-400" />
-                            </Link>
-                          ) : (
-                            <span className="font-mono font-medium text-slate-900 dark:text-zinc-100">
-                              {item.domain}
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {item.latestScan ? (
+                              <Link
+                                href={`/report/${item.latestScan.id}`}
+                                className="inline-flex items-center gap-1 font-mono font-medium text-slate-900 hover:text-emerald-600 dark:text-zinc-100 dark:hover:text-emerald-400"
+                              >
+                                {item.domain}
+                                <ArrowUpRight className="h-3 w-3 text-slate-400" />
+                              </Link>
+                            ) : (
+                              <span className="font-mono font-medium text-slate-900 dark:text-zinc-100">
+                                {item.domain}
+                              </span>
+                            )}
+                            {item.assetType === 'vendor' ? (
+                              <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-sky-700 dark:text-sky-300">
+                                Vendor{item.vendorLabel ? `: ${item.vendorLabel}` : ''}
+                              </span>
+                            ) : null}
+                          </div>
                           <div className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
                             {item.latestScan?.authEdge.edgeProvider ?? 'Direct origin'}
                             {item.latestScan?.tls.resolvedIp
@@ -922,10 +1084,10 @@ export function DashboardClient({
                             className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-slate-700 outline-none focus:border-indigo-500 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
                           >
                             <option value="daily">
-                              {entitlements.allowScheduledMonitoring ? 'Daily' : 'Daily (Pro)'}
+                              {entitlements.allowScheduledMonitoring ? 'Daily' : 'Daily (Starter)'}
                             </option>
                             <option value="weekly">
-                              {entitlements.allowScheduledMonitoring ? 'Weekly' : 'Weekly (Pro)'}
+                              {entitlements.allowScheduledMonitoring ? 'Weekly' : 'Weekly (Starter)'}
                             </option>
                             <option value="manual">Manual</option>
                           </select>
@@ -999,6 +1161,83 @@ export function DashboardClient({
                 </table>
               </div>
             )}
+          </section>
+
+          {/* On-Demand CT-Log Subdomain Discovery */}
+          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111114]">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="space-y-0.5">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                  <Activity className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  Subdomain &amp; Shadow API Discovery (CT Logs)
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Query public Certificate Transparency logs to surface forgotten{' '}
+                  <code className="font-mono">staging.</code>, <code className="font-mono">api.</code>,
+                  or <code className="font-mono">vpn.</code> endpoints (capped to top 25 candidates).
+                </p>
+              </div>
+              <form
+                onSubmit={(e) => void handleDiscoverSubdomains(e)}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={discoverApex}
+                  onChange={(e) => setDiscoverApex(e.target.value)}
+                  placeholder="yourcompany.com"
+                  disabled={discoveringSubdomains}
+                  className="w-44 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+                <button
+                  type="submit"
+                  disabled={discoveringSubdomains}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+                >
+                  {discoveringSubdomains ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  {entitlements.allowSubdomainDiscovery
+                    ? discoveringSubdomains
+                      ? 'Querying CT…'
+                      : 'Discover'
+                    : 'Discover (Starter)'}
+                </button>
+              </form>
+            </div>
+
+            {discoverError ? (
+              <p className="mt-3 text-xs font-medium text-rose-600 dark:text-rose-400">
+                {discoverError}
+              </p>
+            ) : null}
+
+            {discoveredCandidates.length > 0 ? (
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-zinc-800/80">
+                {discoveredCandidates.map((c) => (
+                  <div
+                    key={c.domain}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    <span>{c.domain}</span>
+                    {c.alreadyMonitored ? (
+                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        tracked
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={addingCandidate !== null || domainCapReached}
+                        onClick={() => void handleAddDiscoveredDomain(c.domain)}
+                        className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950"
+                      >
+                        {addingCandidate === c.domain ? '…' : '+ Add'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </section>
 
           {/* Aggregated Action Items Across All Monitored Domains */}

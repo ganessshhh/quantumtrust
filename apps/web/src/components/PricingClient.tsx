@@ -57,6 +57,8 @@ function loadRazorpayCheckoutScript(): Promise<boolean> {
   });
 }
 
+type PaidCheckoutPlan = 'starter' | 'pro' | 'team' | 'audit_sprint';
+
 interface PricingClientProps {
   isSignedIn: boolean;
   currentTier: PlanTier | null;
@@ -66,18 +68,80 @@ interface PricingClientProps {
 const COMPARE_ROWS: Array<{
   feature: string;
   free: string | boolean;
+  starter: string | boolean;
   pro: string | boolean;
   team: string | boolean;
 }> = [
-  { feature: 'Public single-domain scans', free: 'Unlimited', pro: 'Unlimited', team: 'Unlimited' },
-  { feature: 'Monitored domains in Dashboard', free: 'Up to 2', pro: 'Up to 25', team: 'Up to 100' },
-  { feature: 'Automated daily & weekly cron scans', free: false, pro: true, team: true },
-  { feature: 'Email drift alerts', free: 'Manual scans', pro: 'Automated', team: 'Automated' },
-  { feature: 'Slack, Discord & custom webhooks', free: false, pro: true, team: true },
-  { feature: 'CI/CD CycloneDX CBOM CLI', free: true, pro: true, team: true },
-  { feature: 'Org-wide Executive PDF Audit Pack', free: false, pro: true, team: true },
-  { feature: 'Published Trust Page (/trust/company)', free: 'Draft only', pro: true, team: true },
-  { feature: 'Drift & compliance audit log', free: false, pro: true, team: '12-month history' },
+  {
+    feature: 'Public single-domain scans & playbooks',
+    free: 'Unlimited',
+    starter: 'Unlimited',
+    pro: 'Unlimited',
+    team: 'Unlimited',
+  },
+  {
+    feature: 'Monitored domains in Dashboard',
+    free: 'Up to 2',
+    starter: 'Up to 10',
+    pro: 'Up to 50',
+    team: 'Up to 100',
+  },
+  {
+    feature: 'Automated daily & weekly cron scans',
+    free: false,
+    starter: true,
+    pro: true,
+    team: true,
+  },
+  {
+    feature: 'Email, Slack, Discord & custom webhooks',
+    free: false,
+    starter: true,
+    pro: true,
+    team: true,
+  },
+  {
+    feature: 'CT-log subdomain discovery',
+    free: false,
+    starter: true,
+    pro: true,
+    team: true,
+  },
+  {
+    feature: 'Third-party vendor risk tracking',
+    free: false,
+    starter: false,
+    pro: true,
+    team: true,
+  },
+  {
+    feature: 'CI/CD CycloneDX CBOM CLI & uploads',
+    free: 'Local CLI',
+    starter: 'Local CLI',
+    pro: 'Synced',
+    team: 'Synced',
+  },
+  {
+    feature: 'Org-wide Executive PDF & RFP CSV packs',
+    free: false,
+    starter: false,
+    pro: true,
+    team: true,
+  },
+  {
+    feature: 'Published Trust Page (/trust/company)',
+    free: 'Draft only',
+    starter: 'Draft only',
+    pro: true,
+    team: true,
+  },
+  {
+    feature: 'Audit history & SHA-256 export digests',
+    free: false,
+    starter: true,
+    pro: true,
+    team: '12-month trail',
+  },
 ];
 
 function CellValue({ value }: { value: string | boolean }) {
@@ -85,9 +149,14 @@ function CellValue({ value }: { value: string | boolean }) {
     return <Check className="mx-auto h-4 w-4 text-emerald-500" aria-label="Included" />;
   }
   if (value === false) {
-    return <Minus className="mx-auto h-4 w-4 text-slate-300 dark:text-slate-700" aria-label="Not included" />;
+    return (
+      <Minus
+        className="mx-auto h-4 w-4 text-zinc-300 dark:text-zinc-700"
+        aria-label="Not included"
+      />
+    );
   }
-  return <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{value}</span>;
+  return <span className="font-mono text-[11px] text-zinc-700 dark:text-zinc-300">{value}</span>;
 }
 
 export function PricingClient({
@@ -97,16 +166,16 @@ export function PricingClient({
 }: PricingClientProps) {
   const router = useRouter();
   const [currency, setCurrency] = useState<'INR' | 'USD'>('INR');
-  const [payingPlan, setPayingPlan] = useState<'pro' | 'team' | 'audit_sprint' | null>(null);
+  const [payingPlan, setPayingPlan] = useState<PaidCheckoutPlan | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Quiet invoice fallback
-  const [invoicePlan, setInvoicePlan] = useState<'pro' | 'team' | 'audit_sprint'>('pro');
+  const [invoicePlan, setInvoicePlan] = useState<PaidCheckoutPlan>('pro');
   const [invoiceNotes, setInvoiceNotes] = useState('');
   const [sendingInvoice, setSendingInvoice] = useState(false);
 
-  async function startCheckout(planId: 'pro' | 'team' | 'audit_sprint') {
+  async function startCheckout(planId: PaidCheckoutPlan) {
     if (!isSignedIn) {
       router.push('/login?next=/pricing');
       return;
@@ -244,25 +313,53 @@ export function PricingClient({
       name: 'Free',
       price: currency === 'USD' ? '$0' : '₹0',
       subPrice: 'Free forever',
-      summary: 'Single scans and 2 monitored domains.',
-      highlights: ['Unlimited public scans', '2 monitored domains', 'CI CBOM CLI', 'Single-scan PDF & CSV'],
+      summary: 'Single scans, playbooks & 2 domains.',
+      highlights: [
+        'Unlimited public scans',
+        'Stack remediation playbooks',
+        '2 monitored domains',
+        'Single-scan PDF & CSV',
+      ],
+    },
+    {
+      id: 'starter' as const,
+      name: 'Starter',
+      price: currency === 'USD' ? '$24' : '₹1,999',
+      subPrice: currency === 'USD' ? '/ month · ₹1,999 INR' : '/ month · $24 USD',
+      summary: 'Daily DevOps monitoring & subdomain discovery.',
+      highlights: [
+        '10 monitored domains',
+        'Daily & weekly cron scans',
+        'Email, Slack & Discord alerts',
+        'CT-log subdomain discovery',
+      ],
     },
     {
       id: 'pro' as const,
       name: 'Pro',
       price: currency === 'USD' ? '$99' : '₹8,299',
       subPrice: currency === 'USD' ? '/ month · ₹8,299 INR' : '/ month · $99 USD',
-      summary: 'Daily monitoring, alerts, PDF packs & Trust Page.',
+      summary: 'Full audit packs, vendor risk & Trust Page.',
       highlighted: true,
-      highlights: ['25 monitored domains', 'Daily & weekly cron scans', 'Slack & Discord alerts', 'Executive PDF & Trust Page'],
+      highlights: [
+        '50 monitored domains',
+        'Third-party vendor risk tracking',
+        'CI CBOM sync & Executive PDFs',
+        'Published /trust/ company page',
+      ],
     },
     {
       id: 'team' as const,
       name: 'Enterprise',
       price: currency === 'USD' ? '$349' : '₹29,299',
       subPrice: currency === 'USD' ? '/ month · ₹29,299 INR' : '/ month · $349 USD',
-      summary: 'Full fleet coverage and 12-month audit trail.',
-      highlights: ['100 monitored domains', 'Everything in Pro', '12-month drift history', 'Priority migration review'],
+      summary: 'Large fleets & 12-month audit trail.',
+      highlights: [
+        '100 monitored domains',
+        'Everything in Pro',
+        '12-month audit history',
+        'Priority migration review',
+      ],
     },
   ];
 
@@ -275,12 +372,15 @@ export function PricingClient({
             Compare Plans
           </div>
           <h1 className="text-3xl font-bold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-4xl">
-            Start free. Upgrade when you monitor.
+            Start free. Scale when you monitor.
           </h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Instant INR activation via UPI, Google Pay, Cards, or Net Banking · USD/international
             via invoice ·{' '}
-            <Link href="/refunds" className="font-medium text-emerald-600 underline dark:text-emerald-400">
+            <Link
+              href="/refunds"
+              className="font-medium text-emerald-600 underline dark:text-emerald-400"
+            >
               7-day refund policy
             </Link>
             .
@@ -328,8 +428,8 @@ export function PricingClient({
         </div>
       ) : null}
 
-      {/* 3 Plan Cards */}
-      <section className="grid gap-5 lg:grid-cols-3">
+      {/* 4 Plan Cards */}
+      <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {tiers.map((tier) => {
           const isCurrent = isSignedIn && currentTier === tier.id;
           const isPayingThis = payingPlan === tier.id;
@@ -337,7 +437,7 @@ export function PricingClient({
           return (
             <div
               key={tier.id}
-              className={`flex flex-col justify-between rounded-xl border p-6 ${
+              className={`flex flex-col justify-between rounded-xl border p-5 ${
                 tier.highlighted
                   ? 'border-emerald-500/80 bg-white dark:bg-[#121215]'
                   : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#121215]'
@@ -345,7 +445,7 @@ export function PricingClient({
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-950 dark:text-white">
+                  <h2 className="text-base font-bold text-zinc-950 dark:text-white">
                     {tier.name}
                   </h2>
                   {isCurrent ? (
@@ -354,23 +454,23 @@ export function PricingClient({
                     </span>
                   ) : tier.highlighted ? (
                     <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">
-                      Popular
+                      Audit Pack
                     </span>
                   ) : null}
                 </div>
 
                 <div>
-                  <div className="text-3xl font-bold tracking-tight text-slate-950 tabular-nums dark:text-white">
+                  <div className="text-3xl font-bold tracking-tight text-zinc-950 tabular-nums dark:text-white">
                     {tier.price}
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-0.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                     {tier.subPrice}
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-400">{tier.summary}</p>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">{tier.summary}</p>
 
-                <ul className="space-y-2 border-t border-slate-200/80 pt-4 text-xs text-slate-700 dark:border-[#1e2636] dark:text-slate-300">
+                <ul className="space-y-2 border-t border-zinc-200/80 pt-4 text-xs text-zinc-700 dark:border-zinc-800 dark:text-zinc-300">
                   {tier.highlights.map((h) => (
                     <li key={h} className="flex items-center gap-2">
                       <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
@@ -384,7 +484,7 @@ export function PricingClient({
                 {tier.id === 'free' ? (
                   <Link
                     href={isSignedIn ? '/dashboard' : '/login'}
-                    className="inline-flex w-full items-center justify-center rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-[#1e2636] dark:text-slate-200 dark:hover:bg-white/5"
+                    className="inline-flex w-full items-center justify-center rounded-lg border border-zinc-200 px-4 py-2.5 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-white/5"
                   >
                     {isSignedIn ? 'Open dashboard' : 'Start free'}
                   </Link>
@@ -393,7 +493,7 @@ export function PricingClient({
                     href="/dashboard"
                     className="inline-flex w-full items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                   >
-                    Active on your workspace
+                    Active on workspace
                   </Link>
                 ) : razorpayEnabled ? (
                   <button
@@ -415,7 +515,7 @@ export function PricingClient({
                       ? 'Opening checkout…'
                       : isSignedIn
                         ? `Pay ${tier.price}`
-                        : `Sign in to upgrade`}
+                        : 'Sign in to upgrade'}
                   </button>
                 ) : (
                   <Link
@@ -441,7 +541,7 @@ export function PricingClient({
             1-Week Audit Pack Sprint — {currency === 'USD' ? '$975' : '₹81,999'} flat
           </h2>
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
-            Scope: up to 25 domains, 1 CI CBOM setup review, Executive PDF pack &amp; 30 days of
+            Scope: up to 50 domains, 1 CI CBOM setup review, Executive PDF pack &amp; 30 days of
             Pro. Refundable in full before kickoff.
           </p>
         </div>
@@ -472,8 +572,9 @@ export function PricingClient({
             <thead>
               <tr className="border-b border-zinc-200/80 bg-zinc-50/70 font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
                 <th className="px-6 py-3 font-medium">Feature</th>
-                <th className="px-4 py-3 text-center font-medium">Free</th>
-                <th className="px-4 py-3 text-center font-medium text-emerald-600 dark:text-emerald-400">
+                <th className="px-3 py-3 text-center font-medium">Free</th>
+                <th className="px-3 py-3 text-center font-medium">Starter</th>
+                <th className="px-3 py-3 text-center font-medium text-emerald-600 dark:text-emerald-400">
                   Pro
                 </th>
                 <th className="px-6 py-3 text-center font-medium">Enterprise</th>
@@ -485,10 +586,13 @@ export function PricingClient({
                   <td className="px-6 py-3 font-medium text-zinc-800 dark:text-zinc-200">
                     {row.feature}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-3 py-3 text-center">
                     <CellValue value={row.free} />
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-3 py-3 text-center">
+                    <CellValue value={row.starter} />
+                  </td>
+                  <td className="px-3 py-3 text-center">
                     <CellValue value={row.pro} />
                   </td>
                   <td className="px-6 py-3 text-center">
@@ -512,11 +616,10 @@ export function PricingClient({
         <form onSubmit={submitInvoiceRequest} className="mt-4 grid gap-3 sm:grid-cols-3">
           <select
             value={invoicePlan}
-            onChange={(e) =>
-              setInvoicePlan(e.target.value as 'pro' | 'team' | 'audit_sprint')
-            }
+            onChange={(e) => setInvoicePlan(e.target.value as PaidCheckoutPlan)}
             className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
           >
+            <option value="starter">Starter ($24/mo · ₹1,999)</option>
             <option value="pro">Pro ($99/mo · ₹8,299)</option>
             <option value="team">Enterprise ($349/mo · ₹29,299)</option>
             <option value="audit_sprint">1-Week Audit Sprint ($975 · ₹81,999)</option>

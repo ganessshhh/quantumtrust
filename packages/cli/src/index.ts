@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCycloneDxCbom, scanCodeForCrypto } from './cbom.js';
 import {
+  lintDockerfileContent,
   lintNginxContent,
   lintPrismaContent,
   lintSqlContent,
@@ -13,6 +14,7 @@ import type { CliScanSummary, CryptoFinding, SchemaLintFinding } from './types.j
 export * from './types.js';
 export { buildCycloneDxCbom, scanCodeForCrypto } from './cbom.js';
 export {
+  lintDockerfileContent,
   lintNginxContent,
   lintPrismaContent,
   lintSqlContent,
@@ -106,9 +108,11 @@ export function scanRepository(
     const isSql = ext === '.sql';
     const isPrisma = ext === '.prisma';
     const isNginx = base === 'nginx.conf' || (ext === '.conf' && relPath.toLowerCase().includes('nginx'));
+    const isDockerfile =
+      base === 'dockerfile' || base.startsWith('dockerfile.') || ext === '.dockerfile';
     const isCode = CODE_EXTENSIONS.has(ext) && base !== 'package-lock.json';
 
-    if (!isSql && !isPrisma && !isNginx && !isCode) continue;
+    if (!isSql && !isPrisma && !isNginx && !isDockerfile && !isCode) continue;
 
     let size = 0;
     try {
@@ -140,6 +144,9 @@ export function scanRepository(
     }
     if (isNginx) {
       schemaLintFindings.push(...lintNginxContent(relPath, content));
+    }
+    if (isDockerfile) {
+      schemaLintFindings.push(...lintDockerfileContent(relPath, content));
     }
   }
 

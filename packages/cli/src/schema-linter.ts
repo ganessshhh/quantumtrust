@@ -148,3 +148,82 @@ export function lintNginxContent(
 
   return findings;
 }
+
+/**
+ * Flags legacy container base images that ship OpenSSL < 3.5 (lacking native X25519MLKEM768).
+ */
+export function lintDockerfileContent(
+  relativeFilePath: string,
+  content: string
+): SchemaLintFinding[] {
+  const findings: SchemaLintFinding[] = [];
+  const lines = content.split(/\r?\n/);
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = (lines[i] ?? '').trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+
+    const tokens = trimmed.split(/\s+/);
+    if ((tokens[0] ?? '').toUpperCase() !== 'FROM') continue;
+
+    // Skip optional `--platform=...` flags before the image reference
+    let imageToken = '';
+    for (let t = 1; t < tokens.length; t++) {
+      const tok = tokens[t] ?? '';
+      if (tok.startsWith('--')) continue;
+      imageToken = tok;
+      break;
+    }
+
+    const colonIdx = imageToken.lastIndexOf(':');
+    if (colonIdx <= 0 || colonIdx === imageToken.length - 1) continue;
+
+    const image = imageToken.slice(0, colonIdx).toLowerCase();
+    const tag = imageToken.slice(colonIdx + 1).toLowerCase();
+    const shortImage = image.split('/').pop() ?? image;
+
+    let legacyReason: string | null = null;
+    let upgradeHint = 'Upgrade to Node 24+ / OpenSSL 3.5+ base image for native X25519MLKEM768 support.';
+
+    if (shortImage === 'node') {
+      const major = Number.parseInt(tag.split('.')[0] ?? '', 10);
+      if (Number.isFinite(major) && major < 24) {
+        legacyReason = `node:${tag} bundles OpenSSL < 3.5 (Node 24.7+ is required for native hybrid ML-KEM).`;
+        upgradeHint = 'Upgrade base image to `node:24-slim` or `node:24-alpine` (OpenSSL 3.5+).';
+      }
+    } else if (shortImage === 'ubuntu') {
+      if (tag.startsWith('18.') || tag.startsWith('20.') || tag.startsWith('22.') || tag === 'focal' || tag === 'jammy') {
+        legacyReason = `ubuntu:${tag} ships OpenSSL 1.1/3.0 without native ML-KEM (FIPS 203).`;
+        upgradeHint = 'Upgrade to Ubuntu 25.04+ / OpenSSL 3.5+ or terminate TLS on a PQC-capable edge.';
+      }
+    } else if (shortImage === 'debian') {
+      if (tag.includes('bullseye') || tag.includes('bookworm') || tag.startsWith('11') || tag.startsWith('12')) {
+        legacyReason = `debian:${tag} ships OpenSSL 3.0 without native X25519MLKEM768.`;
+        upgradeHint = 'Upgrade to Debian Trixie (13+) with OpenSSL 3.5+ or build OpenSSL 3.5+.';
+      }
+    } else if (shortImage === 'alpine') {
+      const parts = tag.split('.');
+      const maj = Number.parseInt(parts[0] ?? '', 10);
+      const min = Number.parseInt(parts[1] ?? '', 10);
+      if (maj === 3 && Number.isFinite(min) && min <= 21) {
+        legacyReason = `alpine:${tag} ships OpenSSL <= 3.3 without native X25519MLKEM768.`;
+        upgradeHint = 'Upgrade to `alpine:3.22`+ (OpenSSL 3.5+) for hybrid ML-KEM support.';
+      }
+    }
+
+    if (legacyReason) {
+      findings.push({
+        id: `dockerfile-openssl-${relativeFilePath}:${i + 1}`,
+        severity: 'warning',
+        category: 'dockerfile_openssl_legacy',
+        file: relativeFilePath,
+        line: i + 1,
+        title: `Base image "${shortImage}:${tag}" lacks native OpenSSL 3.5+ PQC support`,
+        detail: legacyReason,
+        remediation: upgradeHint,
+      });
+    }
+  }
+
+  return findings;
+}

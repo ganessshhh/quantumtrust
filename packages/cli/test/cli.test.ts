@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  lintDockerfileContent,
   lintNginxContent,
   lintPrismaContent,
   lintSqlContent,
@@ -90,5 +91,17 @@ describe('@pyss/cli PQC Size-Bloat Linters', () => {
       findings.map((f) => f.category).sort(),
       ['nginx_header_bloat', 'nginx_tls_legacy']
     );
+  });
+
+  it('flags legacy Docker base images lacking native OpenSSL 3.5+ PQC support', () => {
+    const legacyDocker = `
+      FROM node:20-alpine AS builder
+      FROM ubuntu:22.04
+      FROM node:24-slim AS modern
+    `;
+    const findings = lintDockerfileContent('Dockerfile', legacyDocker);
+    assert.equal(findings.length, 2);
+    assert.equal(findings[0]?.category, 'dockerfile_openssl_legacy');
+    assert.equal(findings[1]?.category, 'dockerfile_openssl_legacy');
   });
 });

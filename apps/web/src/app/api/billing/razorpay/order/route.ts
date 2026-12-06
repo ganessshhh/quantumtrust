@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 const CreateOrderSchema = z
   .object({
-    plan: z.enum(['pro', 'team', 'audit_sprint']),
+    plan: z.enum(['starter', 'pro', 'team', 'audit_sprint']),
     currency: z.enum(['INR', 'USD']).optional().default('INR'),
   })
   .strict();

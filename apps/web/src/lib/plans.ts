@@ -1,4 +1,4 @@
-export type PlanTier = 'free' | 'pro' | 'team';
+export type PlanTier = 'free' | 'starter' | 'pro' | 'team';
 
 export interface PlanEntitlements {
   tier: PlanTier;
@@ -8,6 +8,8 @@ export interface PlanEntitlements {
   maxDomains: number;
   allowScheduledMonitoring: boolean;
   allowWebhookAlerts: boolean;
+  allowSubdomainDiscovery: boolean;
+  allowVendorTracking: boolean;
   allowPublicTrustPage: boolean;
   allowPdfAuditPack: boolean;
 }
@@ -21,6 +23,21 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
     maxDomains: 2,
     allowScheduledMonitoring: false,
     allowWebhookAlerts: false,
+    allowSubdomainDiscovery: false,
+    allowVendorTracking: false,
+    allowPublicTrustPage: false,
+    allowPdfAuditPack: false,
+  },
+  starter: {
+    tier: 'starter',
+    label: 'Starter',
+    priceMonthlyUsd: 24,
+    priceLabel: '$24 / mo',
+    maxDomains: 10,
+    allowScheduledMonitoring: true,
+    allowWebhookAlerts: true,
+    allowSubdomainDiscovery: true,
+    allowVendorTracking: false,
     allowPublicTrustPage: false,
     allowPdfAuditPack: false,
   },
@@ -29,9 +46,11 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
     label: 'Pro',
     priceMonthlyUsd: 99,
     priceLabel: '$99 / mo',
-    maxDomains: 25,
+    maxDomains: 50,
     allowScheduledMonitoring: true,
     allowWebhookAlerts: true,
+    allowSubdomainDiscovery: true,
+    allowVendorTracking: true,
     allowPublicTrustPage: true,
     allowPdfAuditPack: true,
   },
@@ -43,6 +62,8 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
     maxDomains: 100,
     allowScheduledMonitoring: true,
     allowWebhookAlerts: true,
+    allowSubdomainDiscovery: true,
+    allowVendorTracking: true,
     allowPublicTrustPage: true,
     allowPdfAuditPack: true,
   },
@@ -55,6 +76,9 @@ export function normalizePlanTier(rawPlan: string | null | undefined): PlanTier 
   }
   if (normalized === 'pro' || normalized === 'rfp_pack') {
     return 'pro';
+  }
+  if (normalized === 'starter') {
+    return 'starter';
   }
   return 'free';
 }

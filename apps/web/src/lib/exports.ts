@@ -1,5 +1,27 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { PqcScanReport } from '@pyss/pqc-scanner';
+
+/**
+ * Computes a deterministic SHA-256 verification digest over the audited scan telemetry
+ * so recipients can verify exported JSON, Markdown, and PDF audit packs were not altered.
+ */
+export function computeEvidenceDigest(reports: PqcScanReport[]): string {
+  const canonical = reports.map((r) => ({
+    id: r.id,
+    domain: r.domain,
+    port: r.port,
+    scannedAt: r.scannedAt,
+    score: r.score,
+    grade: r.grade,
+    protocol: r.tls.protocol ?? null,
+    negotiatedGroup: r.tls.negotiatedGroup ?? null,
+    supportsHybridMlKem: r.tls.supportsHybridMlKem,
+    totalCertChainBytes: r.tls.totalCertChainBytes,
+    edgeProvider: r.authEdge.edgeProvider ?? null,
+    hstsEnabled: r.authEdge.hstsEnabled,
+  }));
+  return createHash('sha256').update(JSON.stringify(canonical), 'utf8').digest('hex');
+}
 
 /**
  * Prevents CSV / Excel Formula Injection (CWE-1236) by neutralizing leading
@@ -115,6 +137,8 @@ export function buildCycloneDxFromScans(
     }
   }
 
+  const evidenceDigest = computeEvidenceDigest(reports);
+
   return {
     bomFormat: 'CycloneDX',
     specVersion: '1.6',
@@ -133,6 +157,10 @@ export function buildCycloneDxFromScans(
         type: 'application',
         name: subjectName,
       },
+      properties: [
+        { name: 'pyss:evidence_sha256', value: evidenceDigest },
+        { name: 'pyss:scope', value: 'external-tls-telemetry-only' },
+      ],
     },
     components,
   };
@@ -330,12 +358,15 @@ export function buildExecutiveSummaryMarkdown(
           )
           .join('\n');
 
+  const evidenceDigest = computeEvidenceDigest(reports);
+
   return `# Post-Quantum Cryptography Executive Readiness Report — ${subjectName}
 
 - **Generated:** ${new Date().toUTCString()}
 - **Audited Endpoints:** ${reports.length}
 - **Average PQC Score:** ${avgScore}/100
-- **Standards Mapped:** NIST IR 8547 (FIPS 203/204) · EU NIS2 / DORA · India RBI Q-SAFE / CERT-In
+- **Standards Aligned:** NIST IR 8547 (FIPS 203/204) · EU NIS2 / DORA · India RBI Q-SAFE / CERT-In
+- **Evidence SHA-256 Digest:** \`${evidenceDigest}\`
 
 ---
 
