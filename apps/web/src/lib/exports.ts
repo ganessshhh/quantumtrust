@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PqcScanReport } from '@quantumtrust/pqc-scanner';
+import type { PqcScanReport } from '@pyss/pqc-scanner';
 
 /**
  * Prevents CSV / Excel Formula Injection (CWE-1236) by neutralizing leading

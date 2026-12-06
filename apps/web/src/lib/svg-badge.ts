@@ -1,4 +1,4 @@
-import type { PqcGrade } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade } from '@pyss/pqc-scanner';
 
 export function escapeXml(value: string): string {
   return value

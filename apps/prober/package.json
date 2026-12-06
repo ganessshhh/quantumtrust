@@ -1,12 +1,12 @@
 {
-  "name": "@quantumtrust/prober",
+  "name": "@pyss/prober",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Standalone Node 24 (OpenSSL 3.5+) Docker worker for multi-region PQC TLS probing",
   "main": "./dist/server.js",
   "dependencies": {
-    "@quantumtrust/pqc-scanner": "0.1.0"
+    "@pyss/pqc-scanner": "0.1.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

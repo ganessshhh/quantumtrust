@@ -22,7 +22,7 @@ jobs:
           node-version: '24'
       - env:
           PYSS_API_KEY: \${{ secrets.PYSS_API_KEY }}
-        run: npx @quantumtrust/cli scan . --out cbom.json --upload`;
+        run: npx @pyss/cli scan . --out cbom.json --upload`;
 
 const WEBHOOK_PAYLOAD = `{
   "event": "pyss.drift.detected",
@@ -129,7 +129,7 @@ export default function DocsPage() {
         <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
           External TLS probes cannot see internal JWT signing code, KMS calls, or narrow SQL{' '}
           <code className="font-mono text-xs">VARCHAR</code> columns. Run{' '}
-          <code className="font-mono text-xs">@quantumtrust/cli</code> inside your own CI runner —
+          <code className="font-mono text-xs">@pyss/cli</code> inside your own CI runner —
           source code never leaves your repository; only the CycloneDX 1.6 cryptographic inventory
           and schema lint summary are uploaded.
         </p>

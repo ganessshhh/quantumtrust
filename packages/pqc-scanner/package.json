@@ -1,5 +1,5 @@
 {
-  "name": "@quantumtrust/pqc-scanner",
+  "name": "@pyss/pqc-scanner",
   "version": "0.1.0",
   "private": true,
   "type": "module",

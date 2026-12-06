@@ -6,7 +6,7 @@ import {
   FileText,
   Globe,
 } from 'lucide-react';
-import type { PqcGrade } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade } from '@pyss/pqc-scanner';
 import rawBenchmark from '@/data/benchmark-2026.json';
 import { ScanForm } from '@/components/ScanForm';
 import type { BenchmarkDataset } from '@/lib/benchmark-types';

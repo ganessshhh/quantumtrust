@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { normalizeDomainInput } from '@quantumtrust/pqc-scanner';
+import { normalizeDomainInput } from '@pyss/pqc-scanner';
 import { LeadRequestSchema } from '@/lib/lead-schema';
 import { sendLeadAlertEmail } from '@/lib/notify';
 import { extractClientKey, leadRateLimiter } from '@/lib/rate-limit';

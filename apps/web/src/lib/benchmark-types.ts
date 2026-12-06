@@ -1,4 +1,4 @@
-import type { PqcGrade, RiskLevel } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade, RiskLevel } from '@pyss/pqc-scanner';
 
 export interface BenchmarkEntry {
   domain: string;

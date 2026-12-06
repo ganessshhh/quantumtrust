@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { TargetValidationError, normalizeDomainInput } from '@quantumtrust/pqc-scanner';
+import { TargetValidationError, normalizeDomainInput } from '@pyss/pqc-scanner';
 import { getOrCreateOrganizationForUser } from '@/lib/org-store';
 import { getPlanEntitlements } from '@/lib/plans';
 import { executeScan } from '@/lib/prober-client';

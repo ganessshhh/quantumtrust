@@ -27,7 +27,7 @@ import {
   Terminal,
   Trash2,
 } from 'lucide-react';
-import type { PqcGrade, ScanRecommendation } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade, ScanRecommendation } from '@pyss/pqc-scanner';
 import type { DashboardWorkspaceData, DomainHistoryPoint } from '@/lib/org-store';
 
 type DashboardTab = 'overview' | 'alerts' | 'ci' | 'trust' | 'billing';
@@ -52,7 +52,7 @@ jobs:
           node-version: '24'
       - env:
           PYSS_API_KEY: \${{ secrets.PYSS_API_KEY }}
-        run: npx @quantumtrust/cli scan . --out cbom.json --upload`;
+        run: npx @pyss/cli scan . --out cbom.json --upload`;
 
 function gradeBadgeClasses(grade: PqcGrade): string {
   switch (grade) {

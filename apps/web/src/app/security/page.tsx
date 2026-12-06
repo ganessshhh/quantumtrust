@@ -42,7 +42,7 @@ export default function SecurityPage() {
           <Lock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-sm font-bold text-zinc-950 dark:text-white">Zero Source Code Stored</h2>
           <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-            The <code className="font-mono">@quantumtrust/cli</code> CBOM scanner executes locally
+            The <code className="font-mono">@pyss/cli</code> CBOM scanner executes locally
             in your CI environment. Only CycloneDX 1.6 algorithm metadata and file/line schema lint
             summaries are uploaded — never source files or secrets.
           </p>

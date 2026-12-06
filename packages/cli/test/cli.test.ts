@@ -11,7 +11,7 @@ import {
   scanRepository,
 } from '../dist/index.js';
 
-describe('@quantumtrust/cli CBOM & Smart Noise Filter', () => {
+describe('@pyss/cli CBOM & Smart Noise Filter', () => {
   it('classifies quantum-vulnerable vs quantum-safe primitives and leaks zero source code', () => {
     const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'qt-cli-test-'));
     try {
@@ -50,7 +50,7 @@ describe('@quantumtrust/cli CBOM & Smart Noise Filter', () => {
   });
 });
 
-describe('@quantumtrust/cli PQC Size-Bloat Linters', () => {
+describe('@pyss/cli PQC Size-Bloat Linters', () => {
   it('flags narrow SQL VARCHAR columns for tokens/keys while ignoring non-crypto columns', () => {
     const sql = `
       CREATE TABLE keys (

@@ -1,4 +1,4 @@
-# QuantumTrust — System Architecture Blueprint
+# Pyss — System Architecture Blueprint
 
 **Version:** 1.0 (MVP & Phase 2 Blueprint)  
 **Target Stack:** TypeScript Monorepo · Node.js 24 LTS (OpenSSL 3.5+ native) · Next.js (App Router) · Tailwind CSS · Supabase (Postgres + Auth) · Docker
@@ -48,7 +48,7 @@ flowchart TB
 ## 3. Monorepo Workspace Layout
 
 ```text
-quantumtrust/
+pyss/
 ├── apps/
 │   ├── web/                    # Next.js 15+ (App Router) SaaS & Free PQC Checker UI
 │   └── prober/                 # Lightweight Node 24 Docker API for multi-region TLS probing
@@ -103,7 +103,7 @@ The core TypeScript library that powers both the free web checker and the future
 * Deployable to 1–3 regions (US, EU, India/Mumbai) on Fly.io or Railway for ~\$5–\$15/month to detect region-specific CDN/middlebox behavior.
 
 ### Module 4: `packages/cli` (Phase 2 — Open-Source GitHub Action)
-* Runs inside the customer's GitHub Actions (`npx @quantumtrust/cli scan`).
+* Runs inside the customer's GitHub Actions (`npx @pyss/cli scan`).
 * Wraps CycloneDX CBOM detection + **Smart Noise Filter** (marks AES-256/SHA-256 safe) + **PQC Schema & Config Linter** (scans `.sql`, `schema.prisma`, `nginx.conf` for `VARCHAR` truncation and low header buffers).
 * Uploads only the sanitized JSON report to `apps/web` using an API token.
 

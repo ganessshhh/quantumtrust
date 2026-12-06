@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   TargetValidationError,
   scanDomain,
-} from '@quantumtrust/pqc-scanner';
+} from '@pyss/pqc-scanner';
 
 const MAX_BODY_BYTES = 4096;
 const MIN_PROD_SECRET_LENGTH = 32;
@@ -242,7 +242,7 @@ if (isDirectExecution()) {
   const server = createProberServer({ secret, region });
   server.listen(port, '0.0.0.0', () => {
     console.log(
-      `QuantumTrust Prober listening on :${port} (region=${region}, OpenSSL=${process.versions.openssl})`
+      `Pyss Prober listening on :${port} (region=${region}, OpenSSL=${process.versions.openssl})`
     );
   });
 

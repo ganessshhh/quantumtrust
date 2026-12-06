@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, Loader2, Search } from 'lucide-react';
-import type { PqcGrade } from '@quantumtrust/pqc-scanner';
+import type { PqcGrade } from '@pyss/pqc-scanner';
 import type { BenchmarkEntry } from '@/lib/benchmark-types';
 
 type StatusFilter = 'all' | 'mlkem' | 'classical' | 'frag_high' | 'oidc';

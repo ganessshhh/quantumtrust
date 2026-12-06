@@ -1,9 +1,9 @@
-# QuantumTrust — Post-Quantum Cryptography (PQC) Readiness & Verification SaaS
+# Pyss — Post-quantum Yardstick for Security Status
 
 > Pass enterprise Post-Quantum Security Reviews in minutes, not months.
 
 ## Overview
-QuantumTrust helps B2B SaaS and fintech teams (15–300 employees) verify live Post-Quantum Cryptography readiness, catch real-world PQC breakages (TLS `X25519MLKEM768` fragmentation, ML-DSA JWT/cookie/header bloat, DB `VARCHAR` truncation), and generate audit-ready CycloneDX CBOMs & RFP Evidence Packs mapped to **NIST IR 8547**, **EU NIS2/DORA**, and **India CERT-In / RBI Q-SAFE**.
+Pyss helps B2B SaaS and fintech teams (15–300 employees) verify live Post-Quantum Cryptography readiness, catch real-world PQC breakages (TLS `X25519MLKEM768` fragmentation, ML-DSA JWT/cookie/header bloat, DB `VARCHAR` truncation), and generate audit-ready CycloneDX CBOMs & RFP Evidence Packs aligned to **NIST IR 8547**, **EU NIS2/DORA**, and **India CERT-In / RBI Q-SAFE**.
 
 ## Workspace Structure
 * `apps/web` — Next.js App Router frontend, shareable scan reports, and SaaS dashboard.
@@ -22,7 +22,7 @@ QuantumTrust helps B2B SaaS and fintech teams (15–300 employees) verify live P
 npm install
 npm run hooks:install   # enables local pre-commit secret + lint + typecheck hook
 npm run check           # runs security:check, lint, typecheck, tests, and build
-npm run dev             # starts QuantumTrust on http://localhost:3000
+npm run dev             # starts Pyss on http://localhost:3000
 ```
 
 ## Security & CI/CD Guardrails

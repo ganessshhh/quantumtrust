@@ -1,8 +1,8 @@
-# Drop this workflow into your repository at .github/workflows/quantumtrust-pqc.yml
+# Drop this workflow into your repository at .github/workflows/pyss-pqc.yml
 # Your source code NEVER leaves GitHub Actions — only the sanitized CycloneDX 1.6 CBOM
-# and schema-lint summary JSON are uploaded to your QuantumTrust workspace.
+# and schema-lint summary JSON are uploaded to your Pyss workspace.
 
-name: QuantumTrust PQC CBOM & Schema Check
+name: Pyss PQC CBOM & Schema Check
 
 on:
   push:
@@ -28,15 +28,15 @@ jobs:
 
       - name: Run local CycloneDX 1.6 CBOM & PQC Schema Linter
         env:
-          QUANTUMTRUST_API_KEY: ${{ secrets.QUANTUMTRUST_API_KEY }}
-          PYSS_API_URL: https://pyss.site
+          PYSS_API_KEY: ${{ secrets.PYSS_API_KEY }}
+          PYSS_API_URL: https://www.pyss.site
         run: |
-          npx @quantumtrust/cli scan . \
-            --out quantumtrust-cbom.json \
+          npx @pyss/cli scan . \
+            --out pyss-cbom.json \
             --upload
 
       - name: Archive CycloneDX CBOM artifact
         uses: actions/upload-artifact@v4
         with:
-          name: quantumtrust-cbom
-          path: quantumtrust-cbom.json
+          name: pyss-cbom
+          path: pyss-cbom.json

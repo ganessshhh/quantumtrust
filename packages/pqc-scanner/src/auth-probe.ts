@@ -4,7 +4,7 @@ import type { AuthEdgeProbeResult, RiskLevel, ValidatedTarget } from './types.js
 import { validateTarget } from './validate-target.js';
 
 const MAX_BODY_BYTES = 256 * 1024; // Hard 256 KB response cap against memory DoS
-const USER_AGENT = 'QuantumTrust-PQC-Scanner/0.1 (+https://quantumtrust.dev)';
+const USER_AGENT = 'Pyss-PQC-Scanner/0.1 (+https://www.pyss.site)';
 
 // ML-DSA-65 (NIST Level 3) signature = 3,309 bytes raw -> 4,412 bytes base64url.
 // Typical enterprise OIDC JWT header + claims ~420 bytes -> ~4,832 bytes total.
